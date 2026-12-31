@@ -26,7 +26,7 @@ The app runs only on your own computer. Nothing is sent over the internet.
 
 ![The FluxCore web app](figures/web_app.jpg)
 
-1. Pick one of the ready-made cases, or set the Reynolds number, grid and box size yourself. Re = 100, 400 and 1000 have published data to compare with.
+1. Pick one of the ready-made cases, or set the Reynolds number, grid and box size yourself. Re = 100, 400, 1000, 3200 and 5000 have published data to compare with.
 2. Set wall speeds with the sliders around the box. Amber marks a moving wall.
 3. Press **Run** and watch the flow develop. **Stop** ends a run early.
 4. Switch between speed, pressure and streamlines, and point at the flow or a plot to read exact values. When a run ends, **Replay** shows how the flow developed from rest. The moving particles follow the calculated velocity.
@@ -64,6 +64,18 @@ y,u
 
 This works for results from ANSYS Fluent, OpenFOAM, a paper or an experiment. Divide lengths by the reference length and velocities by the lid speed first. **Save curves** and **Save picture** keep the current result. **Pin curves** keeps this run on the plots while you run another, which is the quickest way to compare two grids.
 
+### Use the wind tunnel
+
+The **Wind tunnel** tab solves the flow past a body in an open stream.
+
+1. Pick a ready-made case, or choose a shape: cylinder, square, ellipse, NACA aerofoil or your own.
+2. For your own shape, draw a closed outline on the pad, or load a file with two columns, x and y, in order around the edge. The longest side counts as one body length.
+3. Set the angle of attack, Reynolds number, cells per body length and flow time, then press **Run**. The page shows the time left.
+4. Use the **Vortices** view to see the wake, and **Replay** to watch the last part of the run again.
+5. Read the drag and lift coefficients on the right. **Save forces** keeps their history as a CSV file.
+
+The number of cells can be any whole number up to 256 in the cavity and 200 in the wind tunnel. Doubling it takes at least eight times as long. Use at least 24 cells for a cylinder and 48 for an aerofoil. The page warns when a body is too thin for the grid or the grid is too coarse for the Reynolds number. [Wind tunnel results](wind_tunnel_results.md) compares the forces with published values, and the Docs page explains the method.
+
 ## 3. Read the results
 
 - **Speed** shows where the fluid moves fast. The arrows show its direction.
@@ -76,7 +88,9 @@ Before trusting a new case, run it on two grids. If the profiles barely change, 
 
 ### From a real problem to a Reynolds number
 
-FluxCore works without units. For a real case, choose the length L and wall speed U, then calculate Re = UL/ν.
+Both tabs do this for you. Under **Real speed and size**, type the speed in m/s, the length in mm and the fluid, and the page works out the Reynolds number. After a run it shows the speed, time, forces and shedding frequency in real units.
+
+To do it by hand, choose the length L and speed U, then calculate Re = UL/ν.
 
 Example: a 1 cm box of oil with ν = 10⁻⁴ m²/s and a lid moving at 1 m/s has Re = 1 × 0.01 / 10⁻⁴ = 100. A result of 0.21 then means 0.21 m/s. Multiply lengths by L, velocities by U, times by L/U and pressures by ρU².
 
@@ -153,4 +167,4 @@ One time step is the function `advance` in `fluxcore/solver.py`. Read it first, 
 
 ## 8. Limits
 
-FluxCore covers two-dimensional, laminar, incompressible flow in rectangular boxes and channels. It has no turbulence model, so the app stops at Re = 1000, the highest value checked against published data. It cannot simulate aerofoils, curved shapes or compressible flow.
+FluxCore covers two-dimensional, laminar, incompressible flow in closed boxes, channels and an open wind tunnel. It has no turbulence model. The app accepts Reynolds numbers from 10 to 10,000, but results above 1000 need fine grids and more care, as the page explains. An aerofoil in the wind tunnel is a slice of a very small or slow wing, not a full-size aircraft wing. FluxCore cannot simulate compressible flow.
