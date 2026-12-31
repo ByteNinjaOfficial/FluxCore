@@ -104,7 +104,7 @@ function drawStreamlines(ctx, box, psi) {
 
 const VIEWS = {
   speed: {
-    caption: "Speed as a fraction of the reference speed.",
+    caption: "Speed as a fraction of the fastest wall.",
     map: VIRIDIS, ends: ["0", "1"],
     paint: (ctx, box, flow) => paintCells(ctx, box, flow, (j, i) => Math.hypot(flow.u[j][i], flow.v[j][i]), VIRIDIS),
   },

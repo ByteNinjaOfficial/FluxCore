@@ -19,12 +19,12 @@ const STATUS = {
 const STEADY_EXPONENT = -6; // the solver stops when the change falls below 10^-6
 const POLL_MS = 350;
 const TEAL = "#0a666e", PIN = "#7b8d94", OWN = "#7a3b9a", SUSPECT = "#b4541a", INK = "#16262d";
-const WALLS = ["top", "bottom", "left", "right"];
 const $ = id => document.getElementById(id);
 const form = $("case-form");
 const followReynolds = linkReynolds($("reynolds"), $("reynolds-slider"));
 const markPreset = linkPresets($("cells"));
-const units = new RealUnits($("real"), $("reynolds"), { speed: "Wall speed at slider 1.0", length: "Length of 1 unit" }, () => describeUnits());
+const walls = new WallInputs($("walls"), () => units.changed());
+const units = new RealUnits($("real"), $("reynolds"), [["box-width", "Box width"], ["box-height", "Box height"]], walls, () => describeUnits());
 let report = null, pinned = null;
 const ownData = { u: null, v: null };
 
@@ -45,17 +45,17 @@ const replay = new Replay({ button: $("replay"), slider: $("moment"), output: $(
   $("status").textContent = flow ? `Replay at flow time ${time.toFixed(1)}` : STATUS[report.status];
 });
 
-const readCase = () => Object.fromEntries([...new FormData(form)].map(([name, value]) => [name, value === "" ? null : Number(value)]));
+// The solver's case: the box is 1 wide, and the fastest wall has speed 1.
+function readCase() {
+  const number = id => ($(id).value === "" ? null : Number($(id).value));
+  const width = number("box-width"), height = number("box-height");
+  return { reynolds: number("reynolds"), cells: number("cells"), width: 1, height: width > 0 && height > 0 ? figures(height / width, 6) : null, ...walls.ratios() };
+}
 
 function updateForm() {
   followReynolds();
   markPreset();
   units.follow();
-  for (const wall of WALLS) {
-    const input = $(wall), value = Number(input.value);
-    input.nextElementSibling.textContent = value ? signed(value, 1) : "still";
-    input.parentElement.classList.toggle("moving", value !== 0);
-  }
   const now = readCase();
   document.querySelectorAll("[data-case]").forEach(button => {
     const wanted = { ...STANDARD, ...CASES[button.dataset.case].values };
@@ -63,8 +63,13 @@ function updateForm() {
   });
 }
 
+// Show a case in the form, keeping the box width and fluid that are there.
 function fillForm(values) {
-  for (const [name, value] of Object.entries(values)) form.elements[name].value = value;
+  $("reynolds").value = values.reynolds;
+  $("cells").value = values.cells;
+  $("box-height").value = plain($("box-width").value * values.height / values.width);
+  const scales = units.scales(values.reynolds);
+  walls.set(values, scales ? scales.speed : 1);
   updateForm();
 }
 
@@ -133,6 +138,11 @@ function realProbe(at) {
 
 function describeUnits() {
   const scales = report && report.flow && units.scales(report.case.reynolds);
+  for (const wall of WALLS) {
+    const ratio = report ? report.case[wall] : 0;
+    $(`${wall}-label`).textContent = ratio && scales ? `${plain(Math.abs(ratio) * scales.speed)} m/s` : ratio ? "moving" : "still";
+    $(`${wall}-label`).classList.toggle("moving", Boolean(ratio));
+  }
   $("r-speed").textContent = scales ? withUnit(scales.speed, "m/s") : "–";
   $("r-time").textContent = scales ? withUnit(report.time * scales.time, "s") : "–";
 }
@@ -140,7 +150,7 @@ function describeUnits() {
 function describe() {
   const { status, flow, case: solved } = report;
   $("status").textContent = status === "failed" ? `The run failed: ${report.message}` : STATUS[status];
-  $("case-name").textContent = `${caseLabel(solved)}, box ${solved.width} × ${solved.height}`;
+  $("case-name").textContent = `${caseLabel(solved)}, box 1 × ${figures(solved.height / solved.width)}`;
   $("run").textContent = status === "running" ? "Restart" : "Run";
   $("stop").disabled = status !== "running";
   $("warnings").replaceChildren(...(report.warnings || []).map(text => Object.assign(document.createElement("li"), { textContent: text })));
@@ -256,7 +266,7 @@ for (const [key, { name, values }] of Object.entries(CASES)) {
   $("cases").append(button);
 }
 form.addEventListener("submit", event => { event.preventDefault(); run(); });
-for (const input of form.elements) if (input.name) input.addEventListener("input", noteChanges);
+for (const id of ["reynolds", "cells"]) $(id).addEventListener("input", noteChanges);
 $("stop").addEventListener("click", () => send("/api/stop", {}).catch(error => { $("message").textContent = error.message; }));
 document.querySelectorAll("[data-view]").forEach(button => button.addEventListener("click", () => chooseView(button.dataset.view)));
 $("motion").addEventListener("change", event => setMotion(event.target.checked));
@@ -292,7 +302,7 @@ window.addEventListener("resize", () => { stage.resize(); drawCharts(); });
 document.fonts.addEventListener("loadingdone", () => { drawScale($("scale-bar"), stage.view); drawCharts(); });
 
 async function begin() {
-  updateForm();
+  fillForm(STANDARD);
   $("run").disabled = false; // off in the page until this script can handle it
   stage.show(flowAtRest(STANDARD), { ...STANDARD, top: 0 });
   chooseView("speed");

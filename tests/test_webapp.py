@@ -84,6 +84,13 @@ class TestDocsPage(unittest.TestCase):
     def setUp(self):
         self.page = (self.ROOT / "webapp/static/docs.html").read_text(encoding="utf-8")
 
+    def test_every_solver_and_app_file_is_explained(self):
+        page = (self.ROOT / "webapp/static/docs.html").read_text(encoding="utf-8")
+        for folder in ("fluxcore", "webapp"):
+            for path in (self.ROOT / folder).glob("*.py"):
+                if not path.name.startswith("__"):
+                    self.assertIn(f"<td><code>{path.name}</code></td>", page)
+
     def test_accuracy_table_matches_the_benchmark_results(self):
         results = "".join((self.ROOT / "docs" / name).read_text(encoding="utf-8")
                           for name in ("benchmark_results.md", "high_reynolds_results.md"))
@@ -128,6 +135,7 @@ class TestServer(unittest.TestCase):
     def tearDown(self):
         for simulation, _ in self.server.simulators.values():
             simulation.stop()
+        self.server.cad.stop()
         self.server.shutdown()
         self.server.server_close()
 
@@ -212,6 +220,38 @@ class TestServer(unittest.TestCase):
         self.assertGreater(len(frames), 15)  # at least three for each unit of flow time
         # The cavity simulator is separate and has not been started.
         self.assertEqual(json.loads(self.call("GET", "/api/state")[1])["status"], "idle")
+
+    def send_cad(self, data, query, kind="application/octet-stream"):
+        connection = http.client.HTTPConnection(HOST, self.server.server_port, timeout=60)
+        connection.request("POST", f"/api/tunnel/cad?{query}", data, {"Content-Type": kind})
+        reply = connection.getresponse()
+        answer = reply.status, json.loads(reply.read())
+        connection.close()
+        return answer
+
+    def test_cad_file_is_read_and_cut_again(self):
+        wing = (Path(__file__).parent / "data" / "tapered_wing.step").read_bytes()
+        status, found = self.send_cad(wing, "kind=.step")
+        self.assertEqual((status, found["axis"], found["flat"]), (200, "z", False))
+        middle = np.ptp(found["points"], axis=0)[0]
+        status, tip = self.send_cad(b"", "axis=z&position=1")
+        self.assertEqual(status, 200)
+        self.assertLess(np.ptp(tip["points"], axis=0)[0], 0.75 * middle)
+
+    def test_bad_cad_files_are_refused(self):
+        for data, query in ((b"hello", "kind=.stp"), (b"hello", "kind=.igs"), (b"x", "kind=.exe"),
+                            (b"x", "kind=.stp&position=abc"), (b"", "axis=z")):
+            status, answer = self.send_cad(data, query)
+            self.assertEqual(status, 400, query)
+            self.assertTrue(answer["error"])
+        self.assertEqual(self.send_cad(b"{}", "kind=.stp", "text/plain")[0], 415)
+
+    def test_app_survives_a_crash_while_reading(self):
+        self.send_cad(b"hello", "kind=.stp")
+        self.server.cad._process.kill()
+        self.server.cad._process.join()
+        self.assertEqual(self.send_cad(b"hello", "kind=.stp")[0], 400)
+        self.assertEqual(self.call("GET", "/tunnel")[0], 200)
 
     def test_unsafe_requests_are_refused(self):
         self.assertEqual(self.call("POST", "/api/start", {"top": 5})[0], 400)

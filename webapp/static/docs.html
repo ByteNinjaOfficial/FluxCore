@@ -32,6 +32,8 @@
     <li><a href="#simulator">Using the simulator</a></li>
     <li><a href="#cases">Cases to try</a></li>
     <li><a href="#reading">Reading the results</a></li>
+    <li><a href="#graphs">What each graph tells you</a></li>
+    <li><a href="#files">Files you load and save</a></li>
     <li><a href="#units">Real sizes and speeds</a></li>
     <li><a href="#own-case">Your own case in Python</a></li>
     <li><a href="#tunnel">The wind tunnel</a></li>
@@ -42,7 +44,7 @@
     <li><a href="#accuracy">Accuracy</a></li>
     <li><a href="#limits">Limits</a></li>
     <li><a href="#questions">Questions you may be asked</a></li>
-    <li><a href="#code">Where things are in the code</a></li>
+    <li><a href="#code">What each file does</a></li>
     <li><a href="#problems">If something goes wrong</a></li>
     <li><a href="#sources">Sources</a></li>
   </ul>
@@ -123,8 +125,8 @@
 <section id="simulator">
 <h2>Using the simulator</h2>
 <ol>
-  <li>Pick a ready-made case, or set the Reynolds number, grid and box size yourself.</li>
-  <li>Set wall speeds with the sliders around the box. Amber always marks a moving wall. Positive speeds point right or up.</li>
+  <li>Pick a ready-made case, or set each wall yourself. A stationary wall has speed 0. For a moving wall, choose its direction and type its speed in m/s. Amber always marks a moving wall.</li>
+  <li>Type the inside width and height of the box in mm, and choose the fluid. These set the Reynolds number. Then choose the number of cells.</li>
   <li>Press <strong>Run</strong>. The line under the title fills as the flow settles.</li>
   <li>Switch between speed, pressure and streamlines, and point at the flow or a plot to read exact values.</li>
   <li>When a run ends, press <strong>Replay</strong> to watch the flow develop from rest, or drag the slider to any moment.</li>
@@ -170,10 +172,41 @@
 <p>Before trusting a new case, run it on two grids. If the curves barely move, the grid is fine enough.</p>
 </section>
 
+<section id="graphs">
+<h2>What each graph tells you</h2>
+<p>In both tabs, hold the pointer over a setting, button, result or graph to see what it is for. On a phone, tap its name.</p>
+<h3>Cavity</h3>
+<dl class="terms">
+  <dt>u along the vertical centreline</dt><dd>Sideways velocity from the bottom to the top of the box, halfway across. At each wall it equals that wall's speed. In the standard cavity it is negative in the lower part, because the fluid returns to the left there. How far it dips shows how strong the vortex is.</dd>
+  <dt>v along the horizontal centreline</dt><dd>Upward velocity from left to right, at half height. In the standard cavity the fluid rises on the left and sinks on the right. Steep ends mean thin layers at the walls, which need more cells.</dd>
+  <dt>How fast the flow is still changing</dt><dd>Velocity change per unit of time, on a scale where each mark is 100 times smaller. A straight fall means the flow is settling. A curve that levels off early, or rises, means it has not settled.</dd>
+</dl>
+<p>Points on the first two graphs are published data. A dashed line is a pinned run. If your curve misses the points, try more cells.</p>
+<h3>Wind tunnel</h3>
+<dl class="terms">
+  <dt>Drag coefficient</dt><dd>The push along the stream through the run. The large values at the start come from switching the flow on, so ignore them. Trust the level, or steady wave, that it settles to.</dd>
+  <dt>Lift coefficient</dt><dd>The push across the stream. A flat line means a steady wake. A regular wave means vortices leave from alternate sides, and each full wave is one pair. A wave that is still growing means the run is too short.</dd>
+</dl>
+</section>
+
+<section id="files">
+<h2>Files you load and save</h2>
+<div class="wide"><table>
+<thead><tr><th scope="col">File</th><th scope="col">Tab</th><th scope="col">What is in it</th></tr></thead>
+<tbody>
+<tr><td>Save curves</td><td>Cavity</td><td>CSV: <code>line</code> (u or v), <code>position</code> in box widths, <code>velocity</code> as a fraction of the fastest wall</td></tr>
+<tr><td>Save forces</td><td>Wind tunnel</td><td>CSV: <code>time</code>, <code>drag_coefficient</code>, <code>lift_coefficient</code>, one row for each saved moment</td></tr>
+<tr><td>Save picture</td><td>Both</td><td>PNG image of the view on screen</td></tr>
+<tr><td>Your own data</td><td>Cavity</td><td>CSV you load: position, then velocity, to compare with the curves</td></tr>
+<tr><td>Your own shape</td><td>Wind tunnel</td><td>STEP or IGES model, or a text file of x, y points around the edge</td></tr>
+</tbody>
+</table></div>
+</section>
+
 <section id="units">
 <h2>Real sizes and speeds</h2>
 <p>The solver works with ratios: the reference speed and length are both 1. The shape of the flow depends only on the Reynolds number, Re = UL/ν, so one run stands for every speed, size and fluid with the same Re.</p>
-<p>Both tabs do the conversion for you. Under <strong>Real speed and size</strong>, type the speed in m/s, the length in mm and the fluid. The page works out Re, and shows the speed, time, forces and shedding frequency of the finished run in real units. If you change Re instead, the page keeps the size and fluid and works out the speed.</p>
+<p>Both tabs do the conversion for you. Type the speeds in m/s, the size in mm and the fluid. In the cavity, the length is the box width and the speed is the fastest wall. The page works out Re, and shows the speed, time, forces and shedding frequency of the finished run in real units. If you change Re instead, the page keeps the size and fluid and scales the speeds.</p>
 <p>Real speeds reach the limit of Re = 10,000 quickly. In air, a 10 mm body reaches it at about 15 m/s, and a 1 m body at only 0.15 m/s.</p>
 <p>To do it by hand, take a 1 cm box of oil with ν = 10⁻⁴ m²/s and a lid moving at 1 m/s. Then Re = 1 × 0.01 / 10⁻⁴ = 100. To convert the results back, multiply lengths by L, velocities by U, times by L/U and pressures by ρU².</p>
 </section>
@@ -199,7 +232,7 @@ print("Main vortex:", primary_vortex(result.state.u, grid))</code></pre>
 
 <section id="tunnel">
 <h2>The wind tunnel</h2>
-<p>The <a href="/tunnel">Wind tunnel</a> tab puts a body in an open stream. Air enters on the left at speed 1 and leaves on the right. Choose a cylinder, square, ellipse or NACA aerofoil, draw your own outline, or load a file of x, y points. The solver returns the flow, the drag and the lift.</p>
+<p>The <a href="/tunnel">Wind tunnel</a> tab puts a body in an open stream. Air enters on the left at speed 1 and leaves on the right. Choose a cylinder, square, ellipse or NACA aerofoil, draw your own outline, or load a CAD file or a list of points. The solver returns the flow, the drag and the lift.</p>
 <h3>How a body fits on a square grid</h3>
 <p>The grid does not bend around the body. Instead, points are placed along its surface, a little more than one cell apart. In every time step, each point reads the fluid velocity around it and pushes back just enough to stop the fluid. This is the immersed boundary method. By Newton's third law, all the pushes added together, with the sign reversed, are the drag and lift on the body.</p>
 <p>The cells are small and equal around the body, then grow towards the tunnel walls, which are 30 body lengths away. In a smaller tunnel, with the walls 12 lengths away and the inlet and outlet closer too, the drag of the cylinder at Re = 40 came out about 3% higher.</p>
@@ -217,8 +250,15 @@ print("Main vortex:", primary_vortex(result.state.u, grid))</code></pre>
   <li><a href="/tunnel?case=aerofoil">Aerofoil at 5°</a>: in the pressure view, blue above and red below make the lift.</li>
   <li><a href="/tunnel?case=stall">Stalled aerofoil, 25°</a>: the flow leaves the upper surface.</li>
 </ul>
-<h3>Loading your own shape</h3>
-<p>The file needs two columns, x and y, in order around the edge, as in the common <code>.dat</code> aerofoil files that run from the trailing edge, over the top, and back underneath. A title row is skipped. The outline must be one closed loop that does not cross itself, so separate bodies, holes and CAD files such as STL or STEP do not work. Files that list the upper and lower surfaces as two separate blocks must be joined into one loop first. The shape is scaled so that its longest side is 1.</p>
+<h3>Loading a CAD file</h3>
+<p>The page opens STEP (<code>.stp</code>, <code>.step</code>) and IGES (<code>.igs</code>, <code>.iges</code>) files up to 60 MB, and takes the real size in mm from the file.</p>
+<ul>
+  <li><strong>A flat drawing</strong> is used as it is. Its largest closed outline becomes the body.</li>
+  <li><strong>A 3D model</strong> is cut by a flat plane, and the edge of the cut becomes the body. The page picks a direction, which for a wing should be along the span. Check the preview, and change the direction or position if it is wrong.</li>
+</ul>
+<p>The air comes from the left. Use <strong>Turn 90°</strong> and <strong>Flip</strong> until the front of the body points left. The page tells you when it left out holes or smaller separate parts, or closed a gap. Assemblies and native CAD files, such as SolidWorks parts, do not suit this: export the single part as STEP. STL files are not supported.</p>
+<h3>Loading a list of points</h3>
+<p>The file needs two columns, x and y, in order around the edge, as in the common <code>.dat</code> aerofoil files that run from the trailing edge, over the top, and back underneath. A title row is skipped. The outline must be one closed loop that does not cross itself. Files that list the upper and lower surfaces as two separate blocks must be joined into one loop first. The shape is scaled so that its longest side is 1.</p>
 <h3>How well it matches published results</h3>
 <div class="wide"><table id="tunnel-table">
 <thead><tr><th scope="col">Case</th><th scope="col">Quantity</th><th scope="col">FluxCore</th><th scope="col">Published</th></tr></thead>
@@ -304,27 +344,62 @@ print("Main vortex:", primary_vortex(result.state.u, grid))</code></pre>
 </section>
 
 <section id="code">
-<h2>Where things are in the code</h2>
+<h2>What each file does</h2>
 <p>Start with the function <code>advance</code> in <code>solver.py</code>. It is one time step, in the order described above.</p>
+<h3>The solver, in <code>fluxcore/</code></h3>
 <div class="wide"><table>
-<thead><tr><th scope="col">Physics</th><th scope="col">File in <code>fluxcore/</code></th></tr></thead>
+<thead><tr><th scope="col">File</th><th scope="col">What it does</th></tr></thead>
 <tbody>
-<tr><td>Cells, faces and their positions</td><td><code>grid.py</code></td></tr>
-<tr><td>No slip and no flow through walls</td><td><code>boundary_conditions.py</code></td></tr>
-<tr><td>Convection and viscosity</td><td><code>momentum.py</code></td></tr>
-<tr><td>Divergence, the mass error</td><td><code>operators.py</code></td></tr>
-<tr><td>The pressure equation</td><td><code>pressure.py</code></td></tr>
-<tr><td>Predict, solve, correct, repeat</td><td><code>solver.py</code></td></tr>
-<tr><td>Time-step limits and stopping rule</td><td><code>settings.py</code></td></tr>
-<tr><td>Vortex centre, centreline curves, streamlines</td><td><code>diagnostics.py</code></td></tr>
-<tr><td>Wind tunnel: cells that grow away from the body</td><td><code>tunnel_grid.py</code></td></tr>
-<tr><td>Wind tunnel: body outlines and NACA aerofoils</td><td><code>shapes.py</code></td></tr>
-<tr><td>Wind tunnel: surface points, drag and lift</td><td><code>immersed_body.py</code></td></tr>
-<tr><td>Wind tunnel: one time step</td><td><code>tunnel.py</code></td></tr>
-<tr><td>Wind tunnel: averages, shedding and spin</td><td><code>tunnel_diagnostics.py</code></td></tr>
+<tr><td><code>grid.py</code></td><td>Cells, faces and their positions</td></tr>
+<tr><td><code>boundary_conditions.py</code></td><td>No slip and no flow through walls</td></tr>
+<tr><td><code>momentum.py</code></td><td>Convection and viscosity</td></tr>
+<tr><td><code>operators.py</code></td><td>Divergence, gradient and Laplacian. The divergence is the mass error.</td></tr>
+<tr><td><code>pressure.py</code></td><td>The pressure equation</td></tr>
+<tr><td><code>solver.py</code></td><td>One time step: predict, solve, correct. Then repeat until steady.</td></tr>
+<tr><td><code>settings.py</code></td><td>Time-step limits and the stopping rule</td></tr>
+<tr><td><code>diagnostics.py</code></td><td>Vortex centre, centreline curves and streamlines</td></tr>
+<tr><td><code>postprocessing.py</code></td><td>Draws the figures used in the report</td></tr>
+<tr><td><code>storage.py</code></td><td>Saves a run to a file and loads it again</td></tr>
 </tbody>
 </table></div>
-<p>The <code>docs</code> folder also holds the full technical report and the numerical formulation.</p>
+<h3>The wind tunnel, also in <code>fluxcore/</code></h3>
+<div class="wide"><table>
+<thead><tr><th scope="col">File</th><th scope="col">What it does</th></tr></thead>
+<tbody>
+<tr><td><code>tunnel_grid.py</code></td><td>Cells that grow away from the body</td></tr>
+<tr><td><code>shapes.py</code></td><td>Body outlines and NACA aerofoils</td></tr>
+<tr><td><code>cad_import.py</code></td><td>Reads STEP and IGES files, and cuts 3D models</td></tr>
+<tr><td><code>immersed_body.py</code></td><td>Points on the surface that stop the fluid, and the drag and lift</td></tr>
+<tr><td><code>tunnel.py</code></td><td>One wind tunnel time step</td></tr>
+<tr><td><code>tunnel_diagnostics.py</code></td><td>Average forces, shedding frequency and spin</td></tr>
+</tbody>
+</table></div>
+<h3>The app, in <code>webapp/</code></h3>
+<div class="wide"><table>
+<thead><tr><th scope="col">File</th><th scope="col">What it does</th></tr></thead>
+<tbody>
+<tr><td><code>server.py</code></td><td>Sends the pages to the browser and receives the settings</td></tr>
+<tr><td><code>runner.py</code></td><td>Runs a solver in the background</td></tr>
+<tr><td><code>simulation.py</code></td><td>Checks the cavity settings, starts the run and writes the warnings</td></tr>
+<tr><td><code>tunnel.py</code></td><td>The same for the wind tunnel</td></tr>
+<tr><td><code>cad_worker.py</code></td><td>Reads CAD files in a separate process, so a damaged file cannot stop the app</td></tr>
+<tr><td><code>sampling.py</code></td><td>Reads the flow at evenly spaced points for the picture</td></tr>
+<tr><td><code>static/</code></td><td>The pages: layout, drawing, plots and these explanations</td></tr>
+</tbody>
+</table></div>
+<h3>Results and reports, in <code>docs/</code></h3>
+<div class="wide"><table>
+<thead><tr><th scope="col">File</th><th scope="col">What it tells you</th></tr></thead>
+<tbody>
+<tr><td><code>benchmark_results.md</code></td><td>Cavity against published data at Re = 100, 400 and 1000, and the grid study</td></tr>
+<tr><td><code>high_reynolds_results.md</code></td><td>Cavity against published data at Re = 3200 and 5000</td></tr>
+<tr><td><code>wind_tunnel_results.md</code></td><td>Drag, lift and shedding against published values, with sources</td></tr>
+<tr><td><code>technical_report.md</code></td><td>The full write-up of version 1: method, checks, results and limits</td></tr>
+<tr><td><code>numerical_formulation.md</code></td><td>The equations and how they are turned into code</td></tr>
+<tr><td><code>user_guide.md</code></td><td>Installing, using and extending FluxCore</td></tr>
+</tbody>
+</table></div>
+<p>The <code>cases</code> folder has ready-to-run examples, <code>benchmarks</code> has the published data and the comparisons, and <code>tests</code> has the automatic checks.</p>
 </section>
 
 <section id="problems">

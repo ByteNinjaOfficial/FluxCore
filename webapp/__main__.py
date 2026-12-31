@@ -26,6 +26,7 @@ def main():
     finally:
         for simulation, _ in server.simulators.values():
             simulation.stop()
+        server.cad.stop()
         server.server_close()
 
 

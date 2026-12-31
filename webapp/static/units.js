@@ -23,15 +23,14 @@ function withUnit(value, unit) {
   return `${String(figures(value / scale)).replace("-", "−")} ${prefix}${unit}`;
 }
 
+// The fluid and size boxes. A page adds its own speed boxes through `speed`:
+//   speed.read() gives the reference speed in m/s, and speed.write(value) sets it.
 class RealUnits {
-  // holder: where the inputs go. box: the Reynolds number input. words: labels for this page.
-  constructor(holder, box, { speed, length }, onChange) {
-    Object.assign(this, { box, onChange, editing: false });
+  // sizes: [[id, label], ...] in mm. The first one is the reference length.
+  constructor(holder, box, sizes, speed, onChange) {
+    Object.assign(this, { box, speed, onChange, editing: false });
     holder.innerHTML = `
-      <label for="real-speed">${speed} (m/s)</label>
-      <input id="real-speed" type="number" min="0" step="any" aria-describedby="real-note">
-      <label for="real-length">${length} (mm)</label>
-      <input id="real-length" type="number" min="0" step="any" value="${START_LENGTH_MM}">
+      ${sizes.map(([id, label]) => `<label for="${id}">${label} (mm)</label><input id="${id}" type="number" min="0" step="any" value="${START_LENGTH_MM}">`).join("")}
       <label for="real-fluid">Fluid</label>
       <select id="real-fluid">${Object.entries(FLUIDS).map(([key, fluid]) => `<option value="${key}">${fluid.name}</option>`).join("")}</select>
       <div id="real-custom" class="pair" hidden>
@@ -39,16 +38,17 @@ class RealUnits {
         <div><label for="real-viscosity">Viscosity (m²/s)</label><input id="real-viscosity" type="number" min="0" step="any" value="0.00001"></div>
       </div>
       <p class="help" id="real-note" role="status"></p>`;
-    const get = name => holder.querySelector(`#real-${name}`);
-    this.inputs = Object.fromEntries(["speed", "length", "fluid", "custom", "density", "viscosity", "note"].map(name => [name, get(name)]));
-    for (const name of ["speed", "length", "fluid", "density", "viscosity"]) this.inputs[name].addEventListener("input", () => this.changed());
+    const get = id => holder.querySelector(`#${id}`);
+    this.length = get(sizes[0][0]);
+    this.inputs = Object.fromEntries(["fluid", "custom", "density", "viscosity", "note"].map(name => [name, get(`real-${name}`)]));
+    for (const input of holder.querySelectorAll("input, select")) input.addEventListener("input", () => this.changed());
   }
 
   // The size and fluid now in the form, or null if one is missing.
   basis() {
-    const { length, fluid, density, viscosity } = this.inputs;
+    const { fluid, density, viscosity } = this.inputs;
     const chosen = fluid.value === "custom" ? { density: Number(density.value), viscosity: Number(viscosity.value) } : FLUIDS[fluid.value];
-    const metres = Number(length.value) / 1000;
+    const metres = Number(this.length.value) / 1000;
     return metres > 0 && chosen.density > 0 && chosen.viscosity > 0 ? { ...chosen, length: metres } : null;
   }
 
@@ -63,29 +63,26 @@ class RealUnits {
   // A real value was typed: work out the Reynolds number.
   changed() {
     this.inputs.custom.hidden = this.inputs.fluid.value !== "custom";
-    const basis = this.basis(), speed = Number(this.inputs.speed.value);
-    if (basis && speed > 0) {
-      this.editing = true;
-      this.box.value = figures(speed * basis.length / basis.viscosity, 5);
-      this.box.dispatchEvent(new Event("input"));
-      this.editing = false;
-    }
-    this.describe();
+    const basis = this.basis(), speed = this.speed.read();
+    this.editing = true;
+    if (basis && speed > 0) this.box.value = figures(speed * basis.length / basis.viscosity, 5);
+    this.box.dispatchEvent(new Event("input"));
+    this.editing = false;
     this.onChange();
   }
 
   // The Reynolds number changed: keep the size and fluid, and work out the speed.
   follow() {
     const scales = Number(this.box.value) > 0 && this.scales(Number(this.box.value));
-    if (!this.editing && scales) this.inputs.speed.value = plain(scales.speed);
+    if (!this.editing && scales) this.speed.write(scales.speed);
     this.describe();
   }
 
   describe() {
-    const { note, speed: input, fluid } = this.inputs, basis = this.basis(), speed = Number(input.value);
+    const { note, fluid } = this.inputs, basis = this.basis(), speed = this.speed.read();
     note.classList.remove("alert");
     if (!basis || !(speed > 0)) {
-      note.textContent = "Speed, size and fluid values must be above zero.";
+      note.textContent = !basis ? "Size and fluid values must be above zero." : this.speed.missing;
       return;
     }
     const reynolds = speed * basis.length / basis.viscosity, low = Number(this.box.min), high = Number(this.box.max);
@@ -100,4 +97,10 @@ class RealUnits {
       note.textContent = `Above about ${AIR_COMPRESSES_AT} m/s air starts to compress, which FluxCore leaves out.`;
     } else note.textContent = "Speed, size and fluid set the Reynolds number below.";
   }
+}
+
+// A single speed box, for pages with one oncoming speed.
+function speedBox(input, onInput) {
+  input.addEventListener("input", onInput);
+  return { read: () => Number(input.value), write: value => { input.value = plain(value); }, missing: "The speed must be above zero." };
 }
