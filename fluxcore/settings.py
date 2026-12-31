@@ -16,6 +16,9 @@ class SolverSettings:
     check_interval: number of steps between convergence checks.
     required_checks: consecutive passed checks needed to call the flow steady.
     max_steps: stop here and report "not converged" if still unsteady.
+    scheme: "euler" (first order in time) or "adams-bashforth" (second order).
+        Both reach the same steady flow. The second allows much longer steps at
+        high Reynolds numbers.
     body_force: constant (x, y) force per unit mass, used to drive channel flow.
     """
 
@@ -28,6 +31,7 @@ class SolverSettings:
     required_checks: int = 3
     max_steps: int = 200_000
     body_force: tuple[float, float] = (0.0, 0.0)
+    scheme: str = "euler"
 
     def __post_init__(self):
         for name in ("reynolds", "safety", "reference_speed", "tolerance",
@@ -36,6 +40,8 @@ class SolverSettings:
                 raise ValueError(f"{name} must be positive")
         if self.time_step is not None and not self.time_step > 0:
             raise ValueError("time_step must be positive")
+        if self.scheme not in ("euler", "adams-bashforth"):
+            raise ValueError('scheme must be "euler" or "adams-bashforth"')
 
 
 def time_step_limits(grid: Grid2D, reynolds, speed=1.0):
@@ -53,9 +59,27 @@ def time_step_limits(grid: Grid2D, reynolds, speed=1.0):
     }
 
 
+def adams_bashforth_limits(grid: Grid2D, reynolds, speed=1.0):
+    """Return the estimated limits of the second-order scheme.
+
+    It allows half the diffusion step of forward Euler, but it has no separate
+    convection limit. The smaller CFL number keeps its weak growth negligible.
+    """
+    euler = time_step_limits(grid, reynolds, speed)
+    return {"diffusion": euler["diffusion"] / 2, "cfl": 0.4 * euler["cfl"]}
+
+
+def faster_scheme(grid: Grid2D, reynolds, speed=1.0):
+    """Return the scheme that allows the longer time step for this case."""
+    euler = min(time_step_limits(grid, reynolds, speed).values())
+    second_order = min(adams_bashforth_limits(grid, reynolds, speed).values())
+    return "adams-bashforth" if second_order > euler else "euler"
+
+
 def choose_time_step(grid: Grid2D, settings: SolverSettings):
     """Return the requested time step, or a safe one from the limits."""
     if settings.time_step is not None:
         return settings.time_step
-    limits = time_step_limits(grid, settings.reynolds, settings.reference_speed)
+    find_limits = time_step_limits if settings.scheme == "euler" else adams_bashforth_limits
+    limits = find_limits(grid, settings.reynolds, settings.reference_speed)
     return settings.safety * min(limits.values())

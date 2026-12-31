@@ -22,6 +22,7 @@ class FlowState:
     v: np.ndarray
     time: float = 0.0
     step: int = 0
+    last_rates: tuple | None = field(default=None, repr=False)
 
 
 @dataclass
@@ -61,6 +62,10 @@ class ProjectionSolver:
         rate_u, rate_v = momentum_rate(state.u, state.v, self.grid, self.boundary,
                                        self.settings.reynolds, self.settings.body_force)
         # 1. Predict: convection, viscosity and body force, without pressure.
+        if self.settings.scheme == "adams-bashforth":
+            old_u, old_v = state.last_rates or (rate_u, rate_v)
+            state.last_rates = rate_u, rate_v
+            rate_u, rate_v = 1.5 * rate_u - 0.5 * old_u, 1.5 * rate_v - 0.5 * old_v
         state.u += dt * rate_u
         state.v += dt * rate_v
         self.boundary.apply_normal(state.u, state.v)
