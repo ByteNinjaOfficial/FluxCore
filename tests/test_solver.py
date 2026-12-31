@@ -94,8 +94,9 @@ class TestCavity(unittest.TestCase):
 
     def test_saved_run_loads_unchanged(self):
         with tempfile.TemporaryDirectory() as folder:
-            path = Path(folder) / "run"
+            path = Path(folder) / "run_dt0.5"
             save_run(path, self.result, self.grid, self.settings, 1.0)
+            self.assertTrue((Path(folder) / "run_dt0.5.npz").exists())
             loaded, grid, summary = load_run(path)
         np.testing.assert_array_equal(loaded.state.u, self.result.state.u)
         self.assertEqual(grid, self.grid)

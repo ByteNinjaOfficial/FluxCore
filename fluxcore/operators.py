@@ -1,4 +1,4 @@
-"""Spatial finite differences; no flow boundary-condition model yet."""
+"""Basic finite differences, without boundary conditions."""
 import numpy as np
 from .grid import Grid2D
 
@@ -11,7 +11,7 @@ def _array(field, shape, name):
 
 
 def divergence(u, v, grid: Grid2D):
-    """Return div(U) at all cell centers (1/s for SI velocity).
+    """Return div(U) at all cell centers (non-dimensional).
     The caller supplies the normal velocity at the physical boundary faces.
     """
     u = _array(u, (grid.ny, grid.nx + 1), "u")
@@ -29,7 +29,7 @@ def pressure_gradient(p, grid: Grid2D):
 
 def laplacian_interior(phi, grid: Grid2D):
     """Return the central-difference Laplacian on interior cell centers.
-    The first and last row and column are excluded until BCs are implemented.
+    The first and last row and column are left out, as they need boundary values.
     Shape: (ny-2, nx-2).
     """
     phi = _array(phi, (grid.ny, grid.nx), "phi")
