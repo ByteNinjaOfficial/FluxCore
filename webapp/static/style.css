@@ -98,6 +98,9 @@ legend { margin-bottom: .6rem; }
 .presets [aria-pressed=true] { background: #dcebed; border-color: var(--water); font-weight: 600; }
 .wall-row { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr) auto; align-items: center; gap: 0 .4rem; margin-bottom: .6rem; }
 .wall-row label { grid-column: 1 / -1; }
+/* No arrows here: they would hide the last digit of the speed. */
+.wall-row input { appearance: textfield; padding: 0 .5rem; }
+.wall-row input::-webkit-inner-spin-button { display: none; }
 .wall-row input:disabled { opacity: .55; }
 .wall-row span { font-size: .85rem; color: var(--steel); }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
