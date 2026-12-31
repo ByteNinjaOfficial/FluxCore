@@ -11,7 +11,7 @@ OUTPUT = Path(__file__).resolve().parents[1] / "results" / "grid.png"
 def main():
     grid = Grid2D(nx=10, ny=8)
     p, u, v = grid.zero_fields()
-    print(f"Grid: {grid.nx} x {grid.ny}; dx={grid.dx:.3f}, dy={grid.dy:.3f} m")
+    print(f"Grid: {grid.nx} x {grid.ny}; dx={grid.dx:.3f}, dy={grid.dy:.3f}")
     print(f"Array shapes: p={p.shape}, u={u.shape}, v={v.shape}")
 
     fig, ax = plt.subplots(figsize=(8, 7), layout="constrained")
@@ -26,7 +26,7 @@ def main():
     ]:
         X, Y = coordinate()
         ax.scatter(X, Y, marker=marker, s=22, color=color, label=label, zorder=2)
-    ax.set(xlabel="x (m)", ylabel="y (m)", title="FluxCore — staggered grid (MAC)",
+    ax.set(xlabel="x / L", ylabel="y / L", title="FluxCore — staggered grid (MAC)",
            aspect="equal", xlim=(-0.06, 1.06), ylim=(-0.06, 1.06))
     ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.08), ncol=3, fontsize=9)
     OUTPUT.parent.mkdir(exist_ok=True)

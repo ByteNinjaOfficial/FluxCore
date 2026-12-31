@@ -59,7 +59,7 @@ class Grid2D:
         return np.meshgrid(self.x_centers, self.y_faces)
 
     def zero_fields(self):
-        """Return p [Pa], u and v [m/s] initialized to zero."""
+        """Return p, u and v initialized to zero (non-dimensional)."""
         return (np.zeros((self.ny, self.nx)),
                 np.zeros((self.ny, self.nx + 1)),
                 np.zeros((self.ny + 1, self.nx)))
