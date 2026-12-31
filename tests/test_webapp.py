@@ -95,6 +95,22 @@ class TestServer(unittest.TestCase):
         again = json.loads(self.call("GET", f"/api/state?seen={first['version']}")[1])
         self.assertTrue(again["unchanged"])
 
+    def test_replay_runs_from_rest_to_the_final_flow(self):
+        self.call("POST", "/api/start", {"reynolds": 100, "cells": 64, "height": 0.5})
+        report = self.wait_until_finished()
+        replay = json.loads(self.call("GET", "/api/replay")[1])
+        frames = replay["frames"]
+        self.assertEqual((replay["nx"], replay["ny"]), (32, 16))
+        self.assertEqual(frames[0]["time"], 0)
+        self.assertEqual(max(map(max, frames[0]["u"])), 0)
+        self.assertEqual(frames[-1]["time"], report["time"])
+        self.assertLessEqual(len(frames), 62)
+        times = [frame["time"] for frame in frames]
+        self.assertEqual(times, sorted(set(times)))
+        fine = report["flow"]["u"]
+        corner = (fine[0][0] + fine[0][1] + fine[1][0] + fine[1][1]) / 4
+        self.assertAlmostEqual(frames[-1]["u"][0][0], corner, places=3)
+
     def test_run_can_be_stopped(self):
         self.call("POST", "/api/start", {"reynolds": 1000, "cells": 64})
         self.call("POST", "/api/stop", {})

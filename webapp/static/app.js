@@ -31,23 +31,38 @@ const stage = new Stage($("box"), $("field"), $("tracers"), at => {
     : "Point at the flow to read its values.";
 });
 
+const charts = {
+  u: new LineChart($("u-line"), $("u-read"), { xLabel: "u", yLabel: "y", along: "y", read: (u, y) => `y ${y.toFixed(2)}, u ${signed(u, 3)}` }),
+  v: new LineChart($("v-line"), $("v-read"), { xLabel: "x", yLabel: "v", read: (x, v) => `x ${x.toFixed(2)}, v ${signed(v, 3)}` }),
+  history: new LineChart($("history"), $("history-read"), { xLabel: "flow time", yLabel: "change", logY: true, read: (time, change) => `time ${time.toFixed(1)}, ${minus(change.toExponential(1))}` }),
+};
+const replay = new Replay({ button: $("replay"), slider: $("moment"), output: $("moment-time") }, (flow, time) => {
+  stage.show(flow || report.flow, report.case);
+  $("status").textContent = flow ? `Replay at flow time ${time.toFixed(1)}` : STATUS[report.status];
+});
+
 const readCase = () => Object.fromEntries([...new FormData(form)].map(([name, value]) => [name, value === "" ? null : Number(value)]));
 
-function updateWalls() {
+function updateForm() {
   for (const wall of WALLS) {
     const input = $(wall), value = Number(input.value);
     input.nextElementSibling.textContent = value ? signed(value, 1) : "still";
     input.parentElement.classList.toggle("moving", value !== 0);
   }
+  const now = readCase();
+  document.querySelectorAll("[data-case]").forEach(button => {
+    const wanted = { ...STANDARD, ...CASES[button.dataset.case].values };
+    button.setAttribute("aria-pressed", Object.keys(wanted).every(name => wanted[name] === now[name]));
+  });
 }
 
 function fillForm(values) {
   for (const [name, value] of Object.entries(values)) form.elements[name].value = value;
-  updateWalls();
+  updateForm();
 }
 
 function noteChanges() {
-  updateWalls();
+  updateForm();
   const now = readCase(), solved = report && report.case;
   const changed = solved && Object.keys(solved).some(name => solved[name] !== now[name]);
   $("message").textContent = changed ? "Settings changed. Run to see the new flow." : "";
@@ -74,7 +89,7 @@ function profileSeries(component, flow) {
   const line = flow[`${component}_line`], found = flow.benchmark && flow.benchmark[component], own = ownData[component];
   const parts = [];
   if (pinned) parts.push({ ...pinned[component], colour: PIN, kind: "dashed", label: `Pinned: ${pinned.label}` });
-  parts.push({ ...line, colour: TEAL, kind: "line", label: "This run" });
+  parts.push({ ...line, colour: TEAL, kind: "line", label: "This run", main: true });
   if (found) {
     const pick = suspect => found.position.map((p, k) => [p, found.value[k]]).filter((_, k) => found.suspect[k] === suspect);
     const add = (pairs, rest) => pairs.length && parts.push({ position: pairs.map(p => p[0]), value: pairs.map(p => p[1]), ...rest });
@@ -87,12 +102,11 @@ function profileSeries(component, flow) {
 
 function drawCharts() {
   if (!report || !report.flow) return;
-  drawChart($("u-line"), profileSeries("u", report.flow).map(s => ({ ...s, x: s.value, y: s.position })), { xLabel: "u", yLabel: "y" });
-  drawChart($("v-line"), profileSeries("v", report.flow).map(s => ({ ...s, x: s.position, y: s.value })), { xLabel: "x", yLabel: "v" });
+  charts.u.set(profileSeries("u", report.flow).map(s => ({ ...s, x: s.value, y: s.position })));
+  charts.v.set(profileSeries("v", report.flow).map(s => ({ ...s, x: s.position, y: s.value })));
   const history = report.history.filter(row => row[1] > 0);
   if (history.length > 1) {
-    drawChart($("history"), [{ x: history.map(r => r[0]), y: history.map(r => r[1]), colour: TEAL, kind: "line" }],
-      { xLabel: "flow time", yLabel: "change per unit time", logY: true });
+    charts.history.set([{ x: history.map(r => r[0]), y: history.map(r => r[1]), colour: TEAL, kind: "line", main: true }]);
   }
 }
 
@@ -116,7 +130,9 @@ function describe() {
   $("settling").setAttribute("aria-valuenow", Math.round(done));
   $("n-time").textContent = report.time.toFixed(1);
   $("n-step").textContent = report.step.toLocaleString("en");
-  $("n-divergence").textContent = report.divergence ? `about ${powerOfTen(Math.round(Math.log10(report.divergence)))}` : "0";
+  const power = document.createElement("sup");
+  power.textContent = report.divergence ? minus(Math.round(Math.log10(report.divergence))) : "";
+  $("n-divergence").replaceChildren(report.divergence ? "about 10" : "0", power);
   $("n-vortex").textContent = flow.vortex ? `${flow.vortex[0].toFixed(3)}, ${flow.vortex[1].toFixed(3)}` : "none";
   $("benchmark").textContent = benchmarkText(status, flow);
   for (const id of ["save-profiles", "save-picture", "pin"]) $(id).disabled = false;
@@ -129,7 +145,12 @@ async function poll() {
       if (!report) fillForm(next.case);
       report = next;
       describe();
+      if (report.status === "running") replay.clear();
       if (report.flow) { stage.show(report.flow, report.case); drawCharts(); }
+      if (report.status !== "running") {
+        const recording = await (await fetch("/api/replay")).json();
+        if (recording) replay.load(recording);
+      }
     }
   } catch {
     $("status").textContent = "FluxCore is not running. Start it again, then reload this page.";
@@ -208,6 +229,7 @@ function openCase(key) {
 for (const [key, { name, values }] of Object.entries(CASES)) {
   const button = document.createElement("button");
   button.type = "button";
+  button.dataset.case = key;
   button.append(caseIcon(values), name);
   button.addEventListener("click", () => openCase(key));
   $("cases").append(button);
@@ -246,9 +268,11 @@ $("own-clear").addEventListener("click", () => {
   drawCharts();
 });
 window.addEventListener("resize", () => { stage.resize(); drawCharts(); });
+document.fonts.addEventListener("loadingdone", () => { drawScale($("scale-bar"), stage.view); drawCharts(); });
 
 async function begin() {
-  updateWalls();
+  updateForm();
+  stage.show(flowAtRest(STANDARD), { ...STANDARD, top: 0 });
   chooseView("speed");
   setMotion(!window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   // The docs link here with ?case=name. Otherwise show the last run, or the standard case.

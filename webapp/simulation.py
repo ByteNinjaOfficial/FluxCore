@@ -19,6 +19,8 @@ NAMES = {"reynolds": "Reynolds number", "cells": "Cells per unit length", "width
          "left": "Left wall speed", "right": "Right wall speed"}
 MAX_CELLS = 128 * 128
 SECONDS_BETWEEN_SNAPSHOTS = 0.4
+MOST_FRAMES = 60  # frames kept for the replay
+FINEST_FRAME = 32  # frames are averaged down while they stay at least this fine
 
 
 @dataclass(frozen=True)
@@ -104,6 +106,57 @@ def describe_flow(case, state, grid, walls):
             "vortex": vortex, "benchmark": _benchmark(case, state, grid, walls)}
 
 
+def _frame_factor(grid):
+    """Return how many cells to average in each direction for a replay frame."""
+    factor = 1
+    while (grid.nx % (2 * factor) == 0 and grid.ny % (2 * factor) == 0
+           and max(grid.nx, grid.ny) // (2 * factor) >= FINEST_FRAME):
+        factor *= 2
+    return factor
+
+
+def _frame(state, grid, factor):
+    """Return one coarse replay frame."""
+    def average(values):
+        blocks = values.reshape(grid.ny // factor, factor, grid.nx // factor, factor)
+        return _rounded(blocks.mean(axis=(1, 3)), 4)
+
+    u, v = cell_centre_velocity(state.u, state.v)
+    return {"time": state.time, "u": average(u), "v": average(v), "p": average(state.p),
+            "psi": _rounded(stream_function(state.u, grid)[::factor, ::factor], 6)}
+
+
+class Recorder:
+    """Keeps evenly spaced frames of a run, thinning them out as it gets longer."""
+
+    def __init__(self, solver):
+        self._grid = solver.grid
+        self._factor = _frame_factor(self._grid)
+        self._frames = [self._take(solver.initial_state())]
+        self._every, self._seen = 1, 0
+
+    def _take(self, state):
+        return _frame(state, self._grid, self._factor)
+
+    def add(self, state):
+        """Keep this moment if it falls on the current spacing."""
+        self._seen += 1
+        if self._seen % self._every:
+            return
+        self._frames.append(self._take(state))
+        if len(self._frames) > MOST_FRAMES:
+            self._frames = self._frames[::2]
+            self._every *= 2
+
+    def recording(self, state):
+        """Return everything the replay needs, ending with this state."""
+        frames = self._frames
+        if frames[-1]["time"] < state.time:
+            frames = [*frames, self._take(state)]
+        return {"nx": self._grid.nx // self._factor, "ny": self._grid.ny // self._factor,
+                "width": self._grid.lx, "height": self._grid.ly, "frames": frames}
+
+
 class Simulation:
     """Holds the current run. Safe to use from several request threads."""
 
@@ -113,6 +166,7 @@ class Simulation:
         self._stop = threading.Event()
         self._thread = None
         self._report = {"version": 0, "status": "idle"}
+        self._recording = None
 
     def start(self, case: CavityCase):
         """Stop any current run and start this one."""
@@ -122,6 +176,7 @@ class Simulation:
             with self._lock:
                 self._report = {"version": self._report["version"] + 1, "status": "running",
                                 "case": asdict(case), "history": []}
+                self._recording = None
             self._thread = threading.Thread(target=self._work, args=(case, self._stop),
                                             daemon=True)
             self._thread.start()
@@ -137,6 +192,11 @@ class Simulation:
         """Return the latest snapshot. "version" rises with every change."""
         with self._lock:
             return dict(self._report)
+
+    def recording(self):
+        """Return the replay of the last finished run, or None."""
+        with self._lock:
+            return self._recording
 
     def _publish(self, **changes):
         with self._lock:
@@ -156,6 +216,7 @@ class Simulation:
         def on_check(state, row):
             nonlocal last
             history.append([row[1], row[2]])
+            recorder.add(state)
             if time.monotonic() - last > SECONDS_BETWEEN_SNAPSHOTS:
                 snapshot(state, row)
                 last = time.monotonic()
@@ -164,9 +225,13 @@ class Simulation:
         try:
             solver = ProjectionSolver(grid, walls, SolverSettings(reynolds=case.reynolds))
             self._publish(time_step=solver.time_step)
+            recorder = Recorder(solver)
             result = solver.run(on_check=on_check)
             if result.status != "unstable" and len(result.history):
                 snapshot(result.state, result.history[-1])
+                recording = recorder.recording(result.state)
+                with self._lock:
+                    self._recording = recording
             self._publish(status=result.status)
         except Exception as error:
             self._publish(status="failed", message=str(error))

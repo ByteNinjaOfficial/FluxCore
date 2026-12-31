@@ -29,7 +29,7 @@ The app runs only on your own computer. Nothing is sent over the internet.
 1. Pick one of the ready-made cases, or set the Reynolds number, grid and box size yourself. Re = 100, 400 and 1000 have published data to compare with.
 2. Set wall speeds with the sliders around the box. Amber marks a moving wall.
 3. Press **Run** and watch the flow develop. **Stop** ends a run early.
-4. Switch between speed, pressure and streamlines, and point at the flow to read exact values. The moving particles follow the calculated velocity.
+4. Switch between speed, pressure and streamlines, and point at the flow or a plot to read exact values. When a run ends, **Replay** shows how the flow developed from rest. The moving particles follow the calculated velocity.
 
 The **Docs** page inside the app explains the physics, the method and the results, and has links that run each example.
 

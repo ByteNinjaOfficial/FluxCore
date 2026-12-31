@@ -124,7 +124,8 @@
   <li>Pick a ready-made case, or set the Reynolds number, grid and box size yourself.</li>
   <li>Set wall speeds with the sliders around the box. Amber always marks a moving wall. Positive speeds point right or up.</li>
   <li>Press <strong>Run</strong>. The line under the title fills as the flow settles.</li>
-  <li>Switch between speed, pressure and streamlines, and point at the flow to read exact values.</li>
+  <li>Switch between speed, pressure and streamlines, and point at the flow or a plot to read exact values.</li>
+  <li>When a run ends, press <strong>Replay</strong> to watch the flow develop from rest, or drag the slider to any moment.</li>
 </ol>
 <p>The bright particles follow the calculated velocity. They show the flow as it is at that moment, at a slowed-down pace. Turn them off to see arrows instead.</p>
 <h3>Comparing results</h3>
@@ -176,7 +177,8 @@
 <section id="own-case">
 <h2>Your own case in Python</h2>
 <p>The simulator is a front end for the <code>fluxcore</code> package. This script solves a tall box directly:</p>
-<pre><code>from fluxcore import CavityWalls, Grid2D, ProjectionSolver, SolverSettings
+<pre><code>from fluxcore import (CavityWalls, Grid2D,
+                      ProjectionSolver, SolverSettings)
 from fluxcore.diagnostics import primary_vortex
 
 grid = Grid2D(nx=32, ny=64, lx=1.0, ly=2.0)
@@ -288,5 +290,6 @@ print("Main vortex:", primary_vortex(result.state.u, grid))</code></pre>
 </section>
 </main>
 </div>
+<script src="docs.js"></script>
 </body>
 </html>

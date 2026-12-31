@@ -90,6 +90,7 @@ function drawStreamlines(ctx, box, psi) {
   let low = 0, high = 0;
   for (const row of psi) for (const value of row) { low = Math.min(low, value); high = Math.max(high, value); }
   const strongest = Math.max(-low, high);
+  if (!strongest) return;
   // Even steps show the main vortices; the small levels reveal weak corner ones.
   const levels = [1e-5, 1e-4, 1e-3, 5e-3, ...Array.from({ length: 10 }, (_, k) => strongest * (k + 1) / 11)];
   ctx.lineWidth = 1.3;
@@ -270,6 +271,12 @@ class Stage {
   }
 }
 
+// Fluid at rest, shown before the first result so the page does not jump.
+function flowAtRest({ width, height }) {
+  const zeros = (rows, columns) => Array.from({ length: rows }, () => new Array(columns).fill(0));
+  return { nx: 2, ny: 2, width, height, u: zeros(2, 2), v: zeros(2, 2), p: zeros(2, 2), psi: zeros(3, 3) };
+}
+
 function drawScale(canvas, view) {
   const { map, ends } = VIEWS[view];
   canvas.hidden = !map;
@@ -280,7 +287,7 @@ function drawScale(canvas, view) {
     ctx.fillRect(k, 0, 1.5, 12);
   }
   ctx.fillStyle = "#e4f1f2";
-  ctx.font = "14px Bahnschrift, 'Segoe UI', sans-serif";
+  ctx.font = "500 14px Barlow, sans-serif";
   ctx.fillText(ends[0], 0, 29);
   ctx.textAlign = "right";
   ctx.fillText(ends[1], w, 29);

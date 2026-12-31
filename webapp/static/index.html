@@ -34,6 +34,11 @@
       <div class="wall right"><label for="right">Right wall</label><input form="case-form" type="range" id="right" name="right" min="-1" max="1" step="0.1" value="0" aria-orientation="vertical"><output for="right"></output></div>
       <div class="wall bottom"><label for="bottom">Bottom wall</label><input form="case-form" type="range" id="bottom" name="bottom" min="-1" max="1" step="0.1" value="0"><output for="bottom"></output></div>
     </div>
+    <div class="replay">
+      <button type="button" id="replay" disabled>Replay</button>
+      <input type="range" id="moment" min="0" max="1" value="1" step="any" aria-label="Moment in the run" disabled>
+      <output id="moment-time" for="moment"></output>
+    </div>
     <div class="deck">
       <div class="run">
         <button form="case-form" id="run" type="submit">Run</button>
@@ -87,9 +92,9 @@
       <div><dt>Clockwise vortex at</dt><dd id="n-vortex">–</dd></div>
     </dl>
     <p id="benchmark"></p>
-    <figure><figcaption>u along the vertical centreline</figcaption><canvas id="u-line" role="img" aria-label="Horizontal velocity along the vertical centreline"></canvas></figure>
-    <figure><figcaption>v along the horizontal centreline</figcaption><canvas id="v-line" role="img" aria-label="Vertical velocity along the horizontal centreline"></canvas></figure>
-    <figure><figcaption>How fast the flow is still changing</figcaption><canvas id="history" role="img" aria-label="Velocity change per unit time against flow time"></canvas></figure>
+    <figure><figcaption>u along the vertical centreline <output id="u-read"></output></figcaption><canvas id="u-line" role="img" aria-label="Horizontal velocity along the vertical centreline"></canvas></figure>
+    <figure><figcaption>v along the horizontal centreline <output id="v-read"></output></figcaption><canvas id="v-line" role="img" aria-label="Vertical velocity along the horizontal centreline"></canvas></figure>
+    <figure><figcaption>How fast the flow is still changing <output id="history-read"></output></figcaption><canvas id="history" role="img" aria-label="Velocity change per unit time against flow time"></canvas></figure>
   </section>
 
   <section class="compare" aria-label="Compare and save">
@@ -123,6 +128,7 @@
 </main>
 <script src="stage.js"></script>
 <script src="charts.js"></script>
+<script src="replay.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
