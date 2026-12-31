@@ -1,0 +1,90 @@
+"""Small web server for the FluxCore page. It only accepts this computer."""
+import json
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+from .simulation import CavityCase, Simulation
+
+HOST = "127.0.0.1"
+STATIC = Path(__file__).resolve().parent / "static"
+PAGES = {"/": ("index.html", "text/html"), "/style.css": ("style.css", "text/css"),
+         "/plots.js": ("plots.js", "text/javascript"), "/app.js": ("app.js", "text/javascript")}
+MAX_REQUEST_BYTES = 2000
+
+
+class Handler(BaseHTTPRequestHandler):
+    """Serves the page and three calls: /api/state, /api/start and /api/stop."""
+
+    @property
+    def simulation(self):
+        return self.server.simulation
+
+    def _reply(self, code, body, kind="application/json"):
+        self.send_response(code)
+        self.send_header("Content-Type", f"{kind}; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Content-Security-Policy", "default-src 'self'; img-src 'self' data: blob:")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _reply_json(self, code, value):
+        self._reply(code, json.dumps(value).encode())
+
+    def _is_local(self):
+        """Refuse other host names, so other websites cannot reach the solver."""
+        port = self.server.server_port
+        if self.headers.get("Host") in (f"{HOST}:{port}", f"localhost:{port}"):
+            return True
+        self._reply_json(403, {"error": "This page only works on this computer."})
+        return False
+
+    def do_GET(self):
+        if not self._is_local():
+            return
+        if self.path == "/api/state":
+            self._reply_json(200, self.simulation.report())
+        elif self.path in PAGES:
+            name, kind = PAGES[self.path]
+            self._reply(200, (STATIC / name).read_bytes(), kind)
+        else:
+            self._reply_json(404, {"error": "Not found."})
+
+    def do_POST(self):
+        if not self._is_local():
+            return
+        # Browsers do not let other websites send JSON here without permission.
+        if self.headers.get("Content-Type") != "application/json":
+            self._reply_json(415, {"error": "Send JSON."})
+            return
+        length = self.headers.get("Content-Length", "")
+        if not length.isdigit() or int(length) > MAX_REQUEST_BYTES:
+            self.close_connection = True
+            self._reply_json(413, {"error": "The request is too large."})
+            return
+        body = self.rfile.read(int(length))
+        if self.path == "/api/stop":
+            self.simulation.stop()
+            self._reply_json(200, {"ok": True})
+        elif self.path == "/api/start":
+            try:
+                case = CavityCase.from_request(json.loads(body))
+            except ValueError as error:
+                self._reply_json(400, {"error": str(error)})
+                return
+            self.simulation.start(case)
+            self._reply_json(200, {"ok": True})
+        else:
+            self._reply_json(404, {"error": "Not found."})
+
+    def log_message(self, *args):
+        """Keep the terminal quiet; the page polls several times a second."""
+
+
+def create_server(port):
+    """Return a server on this computer only. Port 0 picks a free one."""
+    server = ThreadingHTTPServer((HOST, port), Handler)
+    server.daemon_threads = True
+    server.simulation = Simulation()
+    return server

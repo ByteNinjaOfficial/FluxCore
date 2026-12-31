@@ -53,15 +53,18 @@ FluxCore/
 │   ├── postprocessing.py        Plots of flow fields and histories
 │   └── storage.py               Saving and loading runs
 ├── cases/                       Couette, Poiseuille, cavity and grid demo
+├── webapp/                      Local web page that runs the solver
 ├── benchmarks/                  Reference data, comparison and report builder
 ├── tests/                       Automated tests
-├── docs/                        Report, results, figures, numerical notes, plans
+├── docs/                        User guide, report, results, figures, notes, plans
 ├── results/                     Raw run output, ignored by Git
 ├── requirements.txt
+├── start_fluxcore.bat           Sets up and opens the app on Windows
 └── README.md
 ```
 
-- Cases use the package; the package never imports from `cases/`, `benchmarks/` or `tests/`.
+- Cases, benchmarks and the web app use the package; the package never imports from `cases/`, `benchmarks/`, `webapp/` or `tests/`.
+- The web app must run the FluxCore solver itself. Do not write a second solver in JavaScript.
 - Use lowercase `snake_case` for files and functions, and `PascalCase` for classes.
 - Split a file when it takes on a second job, not because it reaches a certain length.
 

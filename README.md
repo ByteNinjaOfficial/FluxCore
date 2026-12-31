@@ -6,7 +6,7 @@ The aim is to build a small CFD solver from first principles, so that every step
 
 ## Status
 
-Version 1.0.0. FluxCore solves the lid-driven cavity at Re = 100, 400 and 1000, and reproduces Couette and Poiseuille flow. See the [technical report](docs/technical_report.md) for the results and limits.
+Version 1.1.0. FluxCore solves the lid-driven cavity at Re = 100, 400 and 1000, and reproduces Couette and Poiseuille flow. See the [technical report](docs/technical_report.md) for the results and limits, and the [user guide](docs/user_guide.md) for how to use it.
 
 ![Streamlines at Re = 100, 400 and 1000](docs/figures/streamlines.png)
 
@@ -18,7 +18,13 @@ Version 1.0.0. FluxCore solves the lid-driven cavity at Re = 100, 400 and 1000, 
 
 Turbulence, complex geometry and three-dimensional flow are outside the current scope.
 
-## Setup
+## Quick start on Windows
+
+Install Python 3.12, download this project, and double-click `start_fluxcore.bat`. The app opens in your browser, where you can set the Reynolds number, wall speeds and box size, watch the flow develop, and compare it with published data or your own.
+
+![The FluxCore web app](docs/figures/web_app.jpg)
+
+## Setup from the command line
 
 FluxCore needs Python 3.11 or 3.12. It uses NumPy, SciPy and Matplotlib. Run these commands from the project folder in Windows PowerShell:
 
@@ -34,6 +40,12 @@ Run the tests:
 ```
 
 ## Running the cases
+
+The web app:
+
+```powershell
+.\.venv\Scripts\python.exe -m webapp
+```
 
 Couette and Poiseuille flow, compared with their exact solutions:
 
@@ -81,16 +93,19 @@ FluxCore/
 │   ├── postprocessing.py        Plots of flow fields and histories
 │   └── storage.py               Saving and loading runs
 ├── cases/                       Couette, Poiseuille, cavity and grid demo
+├── webapp/                      Local web page that runs the solver
 ├── benchmarks/                  Reference data, comparison and report builder
 ├── tests/                       Automated tests
-├── docs/                        Report, results, figures, numerical notes, plans
+├── docs/                        User guide, report, results, figures, notes, plans
 ├── results/                     Raw run output, ignored by Git
 ├── requirements.txt
+├── start_fluxcore.bat           Sets up and opens the app on Windows
 └── README.md
 ```
 
 ## Documentation
 
+- [User guide](docs/user_guide.md)
 - [Technical report](docs/technical_report.md)
 - [Benchmark results](docs/benchmark_results.md)
 - [Numerical formulation](docs/numerical_formulation.md)

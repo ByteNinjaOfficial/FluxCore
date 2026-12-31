@@ -75,8 +75,13 @@ class ProjectionSolver:
         state.time += dt
         state.step += 1
 
-    def run(self, state: FlowState | None = None):
-        """Advance until steady, unstable, or out of steps."""
+    def run(self, state: FlowState | None = None, on_check=None):
+        """Advance until steady, unstable, stopped, or out of steps.
+
+        on_check(state, row) is called after each convergence check, where row
+        follows HISTORY_COLUMNS. It must not change the state. Returning True
+        stops the run with the status "stopped".
+        """
         state = state or self.initial_state()
         history, passed, status = [], 0, "not converged"
         while state.step < self.settings.max_steps:
@@ -98,6 +103,11 @@ class ProjectionSolver:
             passed = passed + 1 if change < self.settings.tolerance else 0
             if passed >= self.settings.required_checks:
                 status = "converged"
+            stop_requested = on_check is not None and on_check(state, history[-1])
+            if status == "converged":
+                break
+            if stop_requested:
+                status = "stopped"
                 break
         columns = len(HISTORY_COLUMNS)
         return RunResult(state, status, self.time_step,

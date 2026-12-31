@@ -86,6 +86,17 @@ class TestCavity(unittest.TestCase):
         result = ProjectionSolver(self.grid, self.walls, settings).run()
         self.assertEqual(result.status, "not converged")
 
+    def test_run_can_be_watched_and_stopped(self):
+        seen = []
+
+        def watch(state, row):
+            seen.append((state.step, row[0]))
+            return len(seen) == 2
+
+        result = ProjectionSolver(self.grid, self.walls, self.settings).run(on_check=watch)
+        self.assertEqual(result.status, "stopped")
+        self.assertEqual(seen, [(50, 50), (100, 100)])
+
     def test_blow_up_is_reported(self):
         settings = SolverSettings(reynolds=100, time_step=0.2, max_steps=2000)
         with np.errstate(all="ignore"):
