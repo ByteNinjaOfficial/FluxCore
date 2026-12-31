@@ -63,6 +63,21 @@ class TestEmptyTunnel(unittest.TestCase):
         self.assertGreater(errors[0] / errors[1], 3.0)
 
 
+class TestPressure(unittest.TestCase):
+    def test_solution_satisfies_the_equation(self):
+        """Subtracting the gradient must remove any mass error, on a stretched grid."""
+        solver = TunnelSolver(TunnelGrid.around(UNIT_BOX, 12), TunnelSettings(100))
+        grid = solver.grid
+        rng = np.random.default_rng(1)
+        u, v = rng.normal(size=(grid.ny, grid.nx + 1)), rng.normal(size=(grid.ny + 1, grid.nx))
+        v[0] = v[-1] = 0
+        area = grid.cell_height * grid.cell_width
+        pressure = solver.pressure.solve(-solver.divergence(u, v) * area).copy()
+        solver._subtract_gradient(u, v, pressure, 1.0)
+        u[:, -1] += pressure[:, -1] / (grid.cell_width[-1] / 2)
+        self.assertLess(np.abs(solver.divergence(u, v)).max(), 1e-9)
+
+
 class TestBody(unittest.TestCase):
     def test_weights_add_to_one(self):
         for shift in np.linspace(0, 1, 11):
