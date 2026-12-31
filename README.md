@@ -20,7 +20,7 @@ Turbulence, complex geometry and three-dimensional flow are outside the current 
 
 ## Quick start on Windows
 
-Install Python 3.12, download this project, and double-click `start_fluxcore.bat`. The app opens in your browser, where you can set the Reynolds number, wall speeds and box size, watch the flow develop, and compare it with published data or your own.
+Install Python 3.12, download this project, and double-click `start_fluxcore.bat`. The app opens in your browser, where you can set the Reynolds number, wall speeds and box size, watch the flow develop, and compare it with published data or your own. A docs page inside the app explains the physics, the method and the results.
 
 ![The FluxCore web app](docs/figures/web_app.jpg)
 

@@ -2,18 +2,27 @@
 import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 from .simulation import CavityCase, Simulation
 
 HOST = "127.0.0.1"
 STATIC = Path(__file__).resolve().parent / "static"
-PAGES = {"/": ("index.html", "text/html"), "/style.css": ("style.css", "text/css"),
-         "/plots.js": ("plots.js", "text/javascript"), "/app.js": ("app.js", "text/javascript")}
+FIGURES = STATIC.parents[1] / "docs" / "figures"
+# Only the files listed here can be read through the server.
+PAGES = {"/": (STATIC / "index.html", "text/html"),
+         "/docs": (STATIC / "docs.html", "text/html"),
+         "/style.css": (STATIC / "style.css", "text/css"),
+         "/docs.css": (STATIC / "docs.css", "text/css"),
+         **{f"/{name}.js": (STATIC / f"{name}.js", "text/javascript")
+            for name in ("stage", "charts", "app")},
+         **{f"/figures/{name}.png": (FIGURES / f"{name}.png", "image/png")
+            for name in ("streamlines", "centreline_profiles")}}
 MAX_REQUEST_BYTES = 2000
 
 
 class Handler(BaseHTTPRequestHandler):
-    """Serves the page and three calls: /api/state, /api/start and /api/stop."""
+    """Serves the pages and three calls: /api/state, /api/start and /api/stop."""
 
     @property
     def simulation(self):
@@ -21,7 +30,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def _reply(self, code, body, kind="application/json"):
         self.send_response(code)
-        self.send_header("Content-Type", f"{kind}; charset=utf-8")
+        self.send_header("Content-Type", kind if kind.startswith("image/") else f"{kind}; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
@@ -43,11 +52,16 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self._is_local():
             return
-        if self.path == "/api/state":
-            self._reply_json(200, self.simulation.report())
-        elif self.path in PAGES:
-            name, kind = PAGES[self.path]
-            self._reply(200, (STATIC / name).read_bytes(), kind)
+        address = urlsplit(self.path)
+        if address.path == "/api/state":
+            report = self.simulation.report()
+            # The page says which version it has, so nothing is sent twice.
+            if parse_qs(address.query).get("seen") == [str(report["version"])]:
+                report = {"version": report["version"], "unchanged": True}
+            self._reply_json(200, report)
+        elif address.path in PAGES:
+            file, kind = PAGES[address.path]
+            self._reply(200, file.read_bytes(), kind)
         else:
             self._reply_json(404, {"error": "Not found."})
 

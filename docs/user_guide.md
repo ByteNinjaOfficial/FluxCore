@@ -26,10 +26,12 @@ The app runs only on your own computer. Nothing is sent over the internet.
 
 ![The FluxCore web app](figures/web_app.jpg)
 
-1. Choose a Reynolds number. The buttons 100, 400 and 1000 have published data to compare with.
-2. Choose the number of cells. Start with 32, then use 64 or 128 for accuracy.
-3. Set the wall speeds and box size, or leave the standard cavity.
-4. Press **Run** and watch the flow develop. **Stop** ends a run early.
+1. Pick one of the ready-made cases, or set the Reynolds number, grid and box size yourself. Re = 100, 400 and 1000 have published data to compare with.
+2. Set wall speeds with the sliders around the box. Amber marks a moving wall.
+3. Press **Run** and watch the flow develop. **Stop** ends a run early.
+4. Switch between speed, pressure and streamlines, and point at the flow to read exact values. The moving particles follow the calculated velocity.
+
+The **Docs** page inside the app explains the physics, the method and the results, and has links that run each example.
 
 | Setting | Meaning |
 | --- | --- |
@@ -60,7 +62,7 @@ y,u
 1,1
 ```
 
-This works for results from ANSYS Fluent, OpenFOAM, a paper or an experiment. Divide lengths by the reference length and velocities by the lid speed first. **Profiles (CSV)** saves FluxCore's own curves, and **Picture (PNG)** saves the current flow picture.
+This works for results from ANSYS Fluent, OpenFOAM, a paper or an experiment. Divide lengths by the reference length and velocities by the lid speed first. **Save curves** and **Save picture** keep the current result. **Pin curves** keeps this run on the plots while you run another, which is the quickest way to compare two grids.
 
 ## 3. Read the results
 
@@ -68,7 +70,7 @@ This works for results from ANSYS Fluent, OpenFOAM, a paper or an experiment. Di
 - **Pressure** is relative, because only pressure differences matter in incompressible flow. It is low in the vortex core and high where the lid pushes fluid into a wall.
 - **Streamlines** are paths followed by the steady flow. Blue vortices turn clockwise and orange ones anticlockwise.
 - **Velocity change** should fall steadily. The flow counts as steady below 10⁻⁶.
-- **Largest divergence** is the mass-conservation error. It should be tiny, around 10⁻¹³.
+- **Largest divergence** is the mass-conservation error. It should be tiny, about 10⁻¹² or smaller. The app calls it the mass error.
 
 Before trusting a new case, run it on two grids. If the profiles barely change, the grid is fine enough.
 
@@ -144,7 +146,7 @@ One time step is the function `advance` in `fluxcore/solver.py`. Read it first, 
 | --- | --- |
 | `py` is not recognised | Install Python from python.org, then try again |
 | Port 8000 is in use | Start with `-m webapp --port 8010` |
-| "Lost contact with FluxCore" | The black window was closed. Start the app again and reload the page. |
+| "FluxCore is not running" | The black window was closed. Start the app again and reload the page. |
 | Setup stopped partway | Check your internet connection and double-click `start_fluxcore.bat` again |
 | "Not converged" | The step limit was reached. Use a coarser grid or a lower Reynolds number. |
 | "Unstable" | In your own script, remove `time_step` or lower `safety` |

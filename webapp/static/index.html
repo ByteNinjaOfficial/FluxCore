@@ -3,113 +3,126 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>FluxCore: cavity flow</title>
+<title>FluxCore simulator</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header>
-  <h1>FluxCore</h1>
-  <p>Solves the 2D incompressible Navier–Stokes equations in a box with sliding walls.</p>
+<header class="bar">
+  <a class="brand" href="/">FluxCore</a>
+  <nav aria-label="Main">
+    <a href="/" aria-current="page">Simulator</a>
+    <a href="/docs">Docs</a>
+  </nav>
 </header>
-<main>
-  <form id="case-form" novalidate>
-    <fieldset>
-      <legend>Flow</legend>
-      <label for="reynolds">Reynolds number <small>10 to 1000</small></label>
-      <input id="reynolds" name="reynolds" type="number" min="10" max="1000" step="any" value="100">
-      <div class="presets" role="group" aria-label="Reynolds numbers with benchmark data">
-        <button type="button" data-reynolds="100">100</button>
-        <button type="button" data-reynolds="400">400</button>
-        <button type="button" data-reynolds="1000">1000</button>
+<main class="bench">
+  <h1 class="visually-hidden">Cavity flow simulator</h1>
+
+  <section class="tank" aria-label="Flow">
+    <div class="status-line">
+      <p id="status" role="status">Starting…</p>
+      <p id="case-name"></p>
+    </div>
+    <div class="settling" role="progressbar" aria-label="Progress towards steady flow" aria-valuemin="0" aria-valuemax="100" id="settling"><span></span></div>
+    <div class="rig">
+      <div class="wall top"><label for="top">Top wall</label><input form="case-form" type="range" id="top" name="top" min="-1" max="1" step="0.1" value="1"><output for="top"></output></div>
+      <div class="wall left"><label for="left">Left wall</label><input form="case-form" type="range" id="left" name="left" min="-1" max="1" step="0.1" value="0" aria-orientation="vertical"><output for="left"></output></div>
+      <div class="box" id="box">
+        <canvas id="field" role="img" aria-label="Flow picture"></canvas>
+        <canvas id="tracers" aria-hidden="true"></canvas>
       </div>
+      <div class="wall right"><label for="right">Right wall</label><input form="case-form" type="range" id="right" name="right" min="-1" max="1" step="0.1" value="0" aria-orientation="vertical"><output for="right"></output></div>
+      <div class="wall bottom"><label for="bottom">Bottom wall</label><input form="case-form" type="range" id="bottom" name="bottom" min="-1" max="1" step="0.1" value="0"><output for="bottom"></output></div>
+    </div>
+    <div class="deck">
+      <div class="run">
+        <button form="case-form" id="run" type="submit">Run</button>
+        <button id="stop" type="button" disabled>Stop</button>
+      </div>
+      <div class="views" role="group" aria-label="Show">
+        <button type="button" data-view="speed" aria-pressed="true">Speed</button>
+        <button type="button" data-view="pressure" aria-pressed="false">Pressure</button>
+        <button type="button" data-view="streamlines" aria-pressed="false">Streamlines</button>
+      </div>
+      <label class="check"><input type="checkbox" id="motion" checked> Tracer particles</label>
+    </div>
+    <p id="message" role="alert"></p>
+    <div class="scale" id="scale"><canvas id="scale-bar" aria-hidden="true"></canvas><p id="caption"></p></div>
+    <p id="probe">Point at the flow to read its values.</p>
+  </section>
+
+  <form id="case-form" class="setup" novalidate>
+    <fieldset>
+      <legend>Ready-made cases</legend>
+      <div class="cases" id="cases"></div>
+    </fieldset>
+    <fieldset>
+      <legend>Fluid and grid</legend>
+      <label for="reynolds">Reynolds number</label>
+      <input id="reynolds" name="reynolds" type="number" min="10" max="1000" step="any" value="100" aria-describedby="reynolds-help">
+      <p class="help" id="reynolds-help">10 to 1000. Published data exists for 100, 400 and 1000.</p>
       <label for="cells">Cells per unit length</label>
       <select id="cells" name="cells">
-        <option value="16">16 (very coarse)</option>
-        <option value="32" selected>32 (seconds)</option>
-        <option value="64">64 (up to about a minute)</option>
-        <option value="128">128 (several minutes)</option>
+        <option value="16">16, rough look</option>
+        <option value="32" selected>32, seconds</option>
+        <option value="64">64, up to about a minute</option>
+        <option value="128">128, several minutes</option>
       </select>
     </fieldset>
     <fieldset>
-      <legend>Wall speeds <small>−1 to 1</small></legend>
-      <div class="pair">
-        <div><label for="top">Top →</label><input id="top" name="top" type="number" min="-1" max="1" step="0.1" value="1"></div>
-        <div><label for="bottom">Bottom →</label><input id="bottom" name="bottom" type="number" min="-1" max="1" step="0.1" value="0"></div>
-        <div><label for="left">Left ↑</label><input id="left" name="left" type="number" min="-1" max="1" step="0.1" value="0"></div>
-        <div><label for="right">Right ↑</label><input id="right" name="right" type="number" min="-1" max="1" step="0.1" value="0"></div>
-      </div>
-    </fieldset>
-    <fieldset>
-      <legend>Box size <small>0.5 to 2</small></legend>
+      <legend>Box size</legend>
       <div class="pair">
         <div><label for="width">Width</label><input id="width" name="width" type="number" min="0.5" max="2" step="0.1" value="1"></div>
         <div><label for="height">Height</label><input id="height" name="height" type="number" min="0.5" max="2" step="0.1" value="1"></div>
       </div>
+      <p class="help">0.5 to 2. Set wall speeds with the sliders around the box.</p>
     </fieldset>
-    <div class="actions">
-      <button id="run" type="submit">Run</button>
-      <button id="stop" type="button" disabled>Stop</button>
-      <button id="reset" type="button">Standard cavity</button>
-    </div>
-    <p id="error" role="alert"></p>
   </form>
 
-  <section id="results" aria-label="Results">
-    <p id="status" role="status">Press Run to solve the standard lid-driven cavity.</p>
+  <section class="analysis" aria-label="Measurements">
     <dl id="numbers">
-      <div><dt>Time</dt><dd id="n-time">–</dd></div>
+      <div><dt>Flow time</dt><dd id="n-time">–</dd></div>
       <div><dt>Steps</dt><dd id="n-step">–</dd></div>
-      <div><dt>Velocity change</dt><dd id="n-change">–</dd></div>
-      <div><dt>Largest divergence</dt><dd id="n-divergence">–</dd></div>
-      <div><dt>Clockwise vortex centre</dt><dd id="n-vortex">–</dd></div>
+      <div><dt>Mass error</dt><dd id="n-divergence">–</dd></div>
+      <div><dt>Clockwise vortex at</dt><dd id="n-vortex">–</dd></div>
     </dl>
-    <div class="plots">
-      <figure class="field">
-        <div class="views" role="group" aria-label="Flow picture">
-          <button type="button" data-view="speed" aria-pressed="true">Speed</button>
-          <button type="button" data-view="pressure" aria-pressed="false">Pressure</button>
-          <button type="button" data-view="streamlines" aria-pressed="false">Streamlines</button>
-        </div>
-        <canvas id="field" role="img" aria-label="Flow picture"></canvas>
-        <figcaption id="field-caption"></figcaption>
-      </figure>
-      <figure>
-        <figcaption>u along the vertical centreline</figcaption>
-        <canvas id="u-line" role="img" aria-label="Horizontal velocity along the vertical centreline"></canvas>
-      </figure>
-      <figure>
-        <figcaption>v along the horizontal centreline</figcaption>
-        <canvas id="v-line" role="img" aria-label="Vertical velocity along the horizontal centreline"></canvas>
-      </figure>
-      <figure>
-        <figcaption>Velocity change per unit time</figcaption>
-        <canvas id="history" role="img" aria-label="Velocity change per unit time against time"></canvas>
-      </figure>
-    </div>
     <p id="benchmark"></p>
-    <div class="tools">
-      <div>
-        <h2>Save this result</h2>
-        <button type="button" id="save-profiles" disabled>Profiles (CSV)</button>
-        <button type="button" id="save-picture" disabled>Picture (PNG)</button>
-      </div>
-      <div>
-        <h2>Compare with your own data</h2>
-        <p>Choose a CSV file with two columns: position, then velocity. Use positions from 0 along the centreline and velocities as a fraction of the lid speed.</p>
-        <label for="own-component">Data is for</label>
-        <select id="own-component">
+    <figure><figcaption>u along the vertical centreline</figcaption><canvas id="u-line" role="img" aria-label="Horizontal velocity along the vertical centreline"></canvas></figure>
+    <figure><figcaption>v along the horizontal centreline</figcaption><canvas id="v-line" role="img" aria-label="Vertical velocity along the horizontal centreline"></canvas></figure>
+    <figure><figcaption>How fast the flow is still changing</figcaption><canvas id="history" role="img" aria-label="Velocity change per unit time against flow time"></canvas></figure>
+  </section>
+
+  <section class="compare" aria-label="Compare and save">
+    <div>
+      <h2>Compare two runs</h2>
+      <p>Pin these curves, then run another grid or Reynolds number. The pinned curves stay on the plots.</p>
+      <button type="button" id="pin" disabled>Pin curves</button>
+      <button type="button" id="unpin" disabled>Remove pin</button>
+    </div>
+    <div>
+      <h2>Compare with your own data</h2>
+      <p>A CSV file with two columns: position, then velocity as a fraction of the wall speed.</p>
+      <div class="own">
+        <select id="own-component" aria-label="Which curve the data belongs to">
           <option value="u">u, vertical centreline</option>
           <option value="v">v, horizontal centreline</option>
         </select>
-        <input id="own-file" type="file" accept=".csv,.txt" aria-label="CSV file with your data">
-        <button type="button" id="own-clear">Remove</button>
-        <p id="own-message" role="status"></p>
+        <label class="button" for="own-file">Choose file</label>
+        <input class="visually-hidden" id="own-file" type="file" accept=".csv,.txt">
+        <button type="button" id="own-clear" disabled>Remove data</button>
       </div>
+      <p id="own-message" role="status"></p>
+    </div>
+    <div>
+      <h2>Save this result</h2>
+      <p>Use the curves in a spreadsheet, or the picture in a report.</p>
+      <button type="button" id="save-profiles" disabled>Save curves</button>
+      <button type="button" id="save-picture" disabled>Save picture</button>
     </div>
   </section>
 </main>
-<script src="plots.js"></script>
+<script src="stage.js"></script>
+<script src="charts.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

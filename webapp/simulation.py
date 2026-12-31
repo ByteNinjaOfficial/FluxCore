@@ -1,7 +1,7 @@
 """Run one cavity case at a time in the background for the web page."""
 import threading
 import time
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 
 import numpy as np
 
@@ -14,6 +14,9 @@ from fluxcore.diagnostics import (cell_centre_velocity, horizontal_centreline_v,
 # (lowest, highest) value accepted for each number typed on the page.
 LIMITS = {"reynolds": (10, 1000), "cells": (16, 128), "width": (0.5, 2), "height": (0.5, 2),
           "top": (-1, 1), "bottom": (-1, 1), "left": (-1, 1), "right": (-1, 1)}
+NAMES = {"reynolds": "Reynolds number", "cells": "Cells per unit length", "width": "Box width",
+         "height": "Box height", "top": "Top wall speed", "bottom": "Bottom wall speed",
+         "left": "Left wall speed", "right": "Right wall speed"}
 MAX_CELLS = 128 * 128
 SECONDS_BETWEEN_SNAPSHOTS = 0.4
 
@@ -44,12 +47,12 @@ class CavityCase:
             low, high = LIMITS[name]
             number = isinstance(value, (int, float)) and not isinstance(value, bool)
             if not number or not low <= value <= high:
-                raise ValueError(f"{name} must be a number from {low} to {high}.")
+                raise ValueError(f"{NAMES[name]} must be from {low} to {high}.")
         if values.get("cells", 32) != int(values.get("cells", 32)):
-            raise ValueError("cells must be a whole number.")
+            raise ValueError(f"{NAMES['cells']} must be a whole number.")
         case = cls(**values)
         if not any((case.top, case.bottom, case.left, case.right)):
-            raise ValueError("At least one wall must move, or nothing will happen.")
+            raise ValueError("Every wall is still. Give at least one wall a speed.")
         if case.grid().nx * case.grid().ny > MAX_CELLS:
             raise ValueError(f"This grid has more than {MAX_CELLS} cells. "
                              "Use fewer cells or a smaller box.")
@@ -109,7 +112,7 @@ class Simulation:
         self._control = threading.RLock()  # one start or stop at a time
         self._stop = threading.Event()
         self._thread = None
-        self._report = {"run": 0, "status": "idle"}
+        self._report = {"version": 0, "status": "idle"}
 
     def start(self, case: CavityCase):
         """Stop any current run and start this one."""
@@ -117,8 +120,8 @@ class Simulation:
             self.stop()
             self._stop = threading.Event()
             with self._lock:
-                run = self._report["run"] + 1
-                self._report = {"run": run, "status": "running", "history": []}
+                self._report = {"version": self._report["version"] + 1, "status": "running",
+                                "case": asdict(case), "history": []}
             self._thread = threading.Thread(target=self._work, args=(case, self._stop),
                                             daemon=True)
             self._thread.start()
@@ -131,13 +134,14 @@ class Simulation:
                 self._thread.join()
 
     def report(self):
-        """Return the latest snapshot of the run."""
+        """Return the latest snapshot. "version" rises with every change."""
         with self._lock:
             return dict(self._report)
 
     def _publish(self, **changes):
         with self._lock:
-            self._report = {**self._report, **changes}
+            self._report = {**self._report, **changes,
+                            "version": self._report["version"] + 1}
 
     def _work(self, case, stop):
         grid, walls = case.grid(), case.walls()
