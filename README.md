@@ -6,7 +6,7 @@ The aim is to build a small CFD solver from first principles, so that every step
 
 ## Status
 
-Version 1.1.0. FluxCore solves the lid-driven cavity at Re = 100, 400 and 1000, and reproduces Couette and Poiseuille flow. See the [technical report](docs/technical_report.md) for the results and limits, and the [user guide](docs/user_guide.md) for how to use it.
+Version 2.0.0. FluxCore solves the lid-driven cavity, checked against published data from Re = 100 to 5000, and reproduces Couette and Poiseuille flow. Its wind tunnel solves the flow past a cylinder, an aerofoil or any closed outline, and gives the drag and lift ([results](docs/wind_tunnel_results.md)). See the [technical report](docs/technical_report.md) for the results and limits, and the [user guide](docs/user_guide.md) for how to use it.
 
 ![Streamlines at Re = 100, 400 and 1000](docs/figures/streamlines.png)
 
@@ -14,15 +14,20 @@ Version 1.1.0. FluxCore solves the lid-driven cavity at Re = 100, 400 and 1000, 
 
 - Two-dimensional, incompressible, laminar flow
 - Newtonian fluid with constant density and viscosity
-- Uniform grids on rectangular domains
+- Closed boxes and channels on uniform grids
+- Open flow past any closed 2D outline, at Reynolds numbers from 10 to 1000
 
-Turbulence, complex geometry and three-dimensional flow are outside the current scope.
+Turbulence and three-dimensional flow are outside the current scope. Full-size aircraft wings fly at Reynolds numbers in the millions, so they are outside it too.
 
 ## Quick start on Windows
 
-Install Python 3.12, download this project, and double-click `start_fluxcore.bat`. The app opens in your browser, where you can set the Reynolds number, wall speeds and box size, watch the flow develop, and compare it with published data or your own. A docs page inside the app explains the physics, the method and the results.
+Install Python 3.12, download this project, and double-click `start_fluxcore.bat`. The app opens in your browser, where you can set the real speed, size and fluid or the Reynolds number, the wall speeds and the box size, watch the flow develop, and compare it with published data or your own. The **Wind tunnel** tab does the same for a body in an open stream, including shapes you draw or load from a file. A docs page inside the app explains the physics, the method and the results.
 
 ![The FluxCore web app](docs/figures/web_app.jpg)
+
+Pressure around a stalled NACA 0012 aerofoil at 25° and Re = 500, in the wind tunnel:
+
+![Wind tunnel tab showing a stalled aerofoil](docs/figures/wind_tunnel.jpg)
 
 ## Setup from the command line
 
@@ -69,6 +74,19 @@ foreach ($re in 100, 400, 1000) { foreach ($n in 32, 64, 128) { .\.venv\Scripts\
 .\.venv\Scripts\python.exe -m benchmarks.report
 ```
 
+The cavity at higher Reynolds numbers, which takes 10 to 30 minutes a run, then its table:
+
+```powershell
+foreach ($re in 3200, 5000) { foreach ($n in 64, 128) { .\.venv\Scripts\python.exe -m cases.lid_driven_cavity --re $re --cells $n --scheme adams-bashforth } }
+.\.venv\Scripts\python.exe -m benchmarks.high_reynolds
+```
+
+The wind tunnel checks, which take several minutes:
+
+```powershell
+.\.venv\Scripts\python.exe -m benchmarks.tunnel_report
+```
+
 A picture of the staggered grid, with an accuracy check of the divergence operator:
 
 ```powershell
@@ -91,7 +109,12 @@ FluxCore/
 │   ├── solver.py                Projection method and time loop
 │   ├── diagnostics.py           Measurements of a flow (read only)
 │   ├── postprocessing.py        Plots of flow fields and histories
-│   └── storage.py               Saving and loading runs
+│   ├── storage.py               Saving and loading runs
+│   ├── tunnel_grid.py           Stretched grid around a body
+│   ├── shapes.py                Body outlines, including NACA aerofoils
+│   ├── immersed_body.py         Holds a body still, gives drag and lift
+│   ├── tunnel.py                Wind tunnel time step
+│   └── tunnel_diagnostics.py    Averages, shedding frequency, vorticity
 ├── cases/                       Couette, Poiseuille, cavity and grid demo
 ├── webapp/                      Local web page that runs the solver
 ├── benchmarks/                  Reference data, comparison and report builder
@@ -108,6 +131,8 @@ FluxCore/
 - [User guide](docs/user_guide.md)
 - [Technical report](docs/technical_report.md)
 - [Benchmark results](docs/benchmark_results.md)
+- [Cavity results at Re = 3200 and 5000](docs/high_reynolds_results.md)
+- [Wind tunnel results](docs/wind_tunnel_results.md)
 - [Numerical formulation](docs/numerical_formulation.md)
 - [Implementation plan, version 2 (current)](docs/plans/implementation_plan_v2.pdf)
 - [Implementation plan, version 1](docs/plans/implementation_plan_v1.pdf)

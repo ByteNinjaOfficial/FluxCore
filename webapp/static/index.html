@@ -11,7 +11,8 @@
 <header class="bar">
   <a class="brand" href="/">FluxCore</a>
   <nav aria-label="Main">
-    <a href="/" aria-current="page">Simulator</a>
+    <a href="/" aria-current="page">Cavity</a>
+    <a href="/tunnel">Wind tunnel</a>
     <a href="/docs">Docs</a>
   </nav>
 </header>
@@ -41,7 +42,7 @@
     </div>
     <div class="deck">
       <div class="run">
-        <button form="case-form" id="run" type="submit">Run</button>
+        <button form="case-form" id="run" type="submit" disabled>Run</button>
         <button id="stop" type="button" disabled>Stop</button>
       </div>
       <div class="views" role="group" aria-label="Show">
@@ -62,17 +63,24 @@
       <div class="cases" id="cases"></div>
     </fieldset>
     <fieldset>
-      <legend>Fluid and grid</legend>
+      <legend>Real speed and size</legend>
+      <div id="real"></div>
+    </fieldset>
+    <fieldset>
+      <legend>Flow and grid</legend>
       <label for="reynolds">Reynolds number</label>
-      <input id="reynolds" name="reynolds" type="number" min="10" max="1000" step="any" value="100" aria-describedby="reynolds-help">
-      <p class="help" id="reynolds-help">10 to 1000. Published data exists for 100, 400 and 1000.</p>
+      <input id="reynolds" name="reynolds" type="number" min="10" max="10000" step="any" value="100" aria-describedby="reynolds-help">
+      <input id="reynolds-slider" type="range" min="10" max="10000" step="any" aria-label="Reynolds number slider">
+      <p class="help" id="reynolds-help">Any value from 10 to 10,000, then press Run. Published data exists for 100, 400, 1000, 3200 and 5000.</p>
       <label for="cells">Cells per unit length</label>
-      <select id="cells" name="cells">
-        <option value="16">16, rough look</option>
-        <option value="32" selected>32, seconds</option>
-        <option value="64">64, up to about a minute</option>
-        <option value="128">128, several minutes</option>
-      </select>
+      <input id="cells" name="cells" type="number" min="8" max="256" step="1" value="32" aria-describedby="cells-help">
+      <div class="presets" role="group" aria-label="Common numbers of cells">
+        <button type="button" data-cells="16">16</button>
+        <button type="button" data-cells="32">32</button>
+        <button type="button" data-cells="64">64</button>
+        <button type="button" data-cells="128">128</button>
+      </div>
+      <p class="help" id="cells-help">Any whole number from 8 to 256. 32 takes seconds and 128 can take 20 minutes at high Re. Doubling it takes at least 8 times as long.</p>
     </fieldset>
     <fieldset>
       <legend>Box size</legend>
@@ -85,13 +93,16 @@
   </form>
 
   <section class="analysis" aria-label="Measurements">
-    <dl id="numbers">
+    <dl id="numbers" class="numbers">
       <div><dt>Flow time</dt><dd id="n-time">–</dd></div>
       <div><dt>Steps</dt><dd id="n-step">–</dd></div>
       <div><dt>Mass error</dt><dd id="n-divergence">–</dd></div>
       <div><dt>Clockwise vortex at</dt><dd id="n-vortex">–</dd></div>
+      <div><dt>Reference speed</dt><dd id="r-speed">–</dd></div>
+      <div><dt>Real time covered</dt><dd id="r-time">–</dd></div>
     </dl>
     <p id="benchmark"></p>
+    <ul id="warnings"></ul>
     <figure><figcaption>u along the vertical centreline <output id="u-read"></output></figcaption><canvas id="u-line" role="img" aria-label="Horizontal velocity along the vertical centreline"></canvas></figure>
     <figure><figcaption>v along the horizontal centreline <output id="v-read"></output></figcaption><canvas id="v-line" role="img" aria-label="Vertical velocity along the horizontal centreline"></canvas></figure>
     <figure><figcaption>How fast the flow is still changing <output id="history-read"></output></figcaption><canvas id="history" role="img" aria-label="Velocity change per unit time against flow time"></canvas></figure>
@@ -129,6 +140,8 @@
 <script src="stage.js"></script>
 <script src="charts.js"></script>
 <script src="replay.js"></script>
+<script src="inputs.js"></script>
+<script src="units.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

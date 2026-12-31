@@ -13,6 +13,7 @@
   font: 16px/1.5 Barlow, "Segoe UI", sans-serif; color: var(--ink); background: var(--paper);
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 ::selection { background: #bfe3e6; color: var(--ink); }
 body { margin: 0; }
 h1, h2, legend, figcaption, dt, dd, button, .button, .bar, #status { font-family: var(--drafting); }
@@ -25,7 +26,7 @@ a { color: var(--water); }
 .bar { display: flex; align-items: center; gap: 2rem; padding: 0 1.5rem; background: var(--sheet); border-bottom: 1px solid var(--line); }
 .brand { font-size: 1.5rem; font-weight: 600; letter-spacing: -.01em; color: var(--ink); text-decoration: none; }
 .bar nav { display: flex; }
-.bar nav a { padding: .95rem .9rem .8rem; color: var(--steel); text-decoration: none; border-bottom: 3px solid transparent; }
+.bar nav a { white-space: nowrap; padding: .95rem .9rem .8rem; color: var(--steel); text-decoration: none; border-bottom: 3px solid transparent; }
 .bar nav a:hover { color: var(--ink); }
 .bar nav [aria-current] { color: var(--ink); border-color: var(--water); }
 
@@ -101,16 +102,23 @@ fieldset { border: 0; margin: 0 0 1.75rem; padding: 0; }
 legend { margin-bottom: .6rem; }
 .setup label { display: block; font-size: .95rem; margin: .6rem 0 .2rem; }
 .help { font-size: .85rem; color: var(--steel); margin-top: .3rem; }
+.setup input[type=range] { width: 100%; min-height: 2rem; margin: 0; cursor: pointer; }
+.presets { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: .4rem; margin-top: .5rem; }
+.presets button { justify-content: center; padding: 0; min-height: 2.2rem; }
+.presets [aria-pressed=true] { background: #dcebed; border-color: var(--water); font-weight: 600; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
 .cases { display: grid; border-top: 1px solid var(--line); }
 .cases button { display: flex; align-items: center; gap: .75rem; text-align: left; padding: .5rem .25rem; min-height: 3rem; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; }
 .cases [aria-pressed=true] { background: #dcebed; font-weight: 600; }
 .cases svg { flex: none; width: 2rem; height: 2rem; }
 
-#numbers { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem 1rem; margin: 0 0 1rem; }
+.numbers { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem 1rem; margin: 0 0 1rem; }
 dt { font-size: .95rem; color: var(--steel); }
 dd { margin: 0; font-size: 1.35rem; font-variant-numeric: tabular-nums; line-height: 1.25; }
 #benchmark { padding: .75rem 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); margin-bottom: 1rem; font-size: .95rem; }
+#real-note.alert { color: var(--alert); }
+#warnings { margin: 0 0 1rem; padding: 0; list-style: none; font-size: .95rem; color: var(--alert); }
+#warnings li + li { margin-top: .5rem; }
 figure { margin: 0 0 1rem; }
 .analysis figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; }
 .analysis figcaption output { color: var(--water); font-weight: 500; font-variant-numeric: tabular-nums; }
@@ -124,11 +132,12 @@ dd sup { font-size: .68em; line-height: 0; }
 @media (max-width: 75rem) {
   .bench { grid-template-columns: 15rem minmax(0, 1fr); grid-template-areas: "setup tank" "analysis analysis" "compare compare"; }
   .analysis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 0 1.5rem; }
-  #numbers, #benchmark { grid-column: 1 / -1; }
-  #numbers { grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); }
+  .numbers, .analysis h2, #benchmark, #warnings { grid-column: 1 / -1; }
+  .numbers { grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); }
 }
 @media (max-width: 50rem) {
-  .bar { gap: 1rem; padding: 0 1rem; }
+  .bar { gap: .75rem; padding: 0 1rem; }
+  .bar nav a { padding-left: .6rem; padding-right: .6rem; }
   .bench { grid-template-columns: minmax(0, 1fr); grid-template-areas: "tank" "setup" "analysis" "compare"; padding: 0 0 1.5rem; }
   .bench > :not(.tank) { padding-left: 1rem; padding-right: 1rem; }
   .tank { border-radius: 0; padding: 1rem .75rem; }

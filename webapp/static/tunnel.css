@@ -1,0 +1,11 @@
+/* Only what the wind tunnel adds to style.css. */
+.window { display: grid; justify-content: center; }
+.setup input[type=text] { width: 100%; }
+.setup input[type=text] { min-height: 2.6rem; padding: 0 .6rem; font: inherit; border: 1px solid #83959c; border-radius: 3px; background: var(--sheet); color: var(--ink); }
+.setup label:has(output) { display: flex; justify-content: space-between; }
+.setup label output { font-weight: 600; font-variant-numeric: tabular-nums; }
+.setup .button { display: inline-flex; font-size: 1rem; margin: 0; }
+#custom-part:has(input[type=file]:focus-visible) .button { outline: 3px solid #46a7b0; outline-offset: 2px; }
+#pad { display: block; width: 100%; aspect-ratio: 5 / 3; margin: .5rem 0; background: var(--sheet); border: 1px solid #83959c; border-radius: 3px; touch-action: none; cursor: crosshair; }
+#benchmark:empty { display: none; }
+@media (max-width: 50rem) { .views button { padding: 0 .6rem; } }

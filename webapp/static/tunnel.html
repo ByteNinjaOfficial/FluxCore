@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FluxCore wind tunnel</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="tunnel.css">
+</head>
+<body>
+<header class="bar">
+  <a class="brand" href="/">FluxCore</a>
+  <nav aria-label="Main">
+    <a href="/">Cavity</a>
+    <a href="/tunnel" aria-current="page">Wind tunnel</a>
+    <a href="/docs">Docs</a>
+  </nav>
+</header>
+<main class="bench">
+  <h1 class="visually-hidden">Wind tunnel: flow past a body</h1>
+
+  <section class="tank" aria-label="Flow">
+    <div class="status-line">
+      <p id="status" role="status">Choose a shape and press Run</p>
+      <p id="case-name"></p>
+    </div>
+    <div class="settling" role="progressbar" aria-label="Progress of the run" aria-valuemin="0" aria-valuemax="100" id="settling"><span></span></div>
+    <div class="window">
+      <div class="box" id="box">
+        <canvas id="field" role="img" aria-label="Flow picture. Air moves from left to right."></canvas>
+        <canvas id="tracers" aria-hidden="true"></canvas>
+      </div>
+    </div>
+    <div class="replay">
+      <button type="button" id="replay" disabled>Replay</button>
+      <input type="range" id="moment" min="0" max="1" value="1" step="any" aria-label="Moment in the run" disabled>
+      <output id="moment-time" for="moment"></output>
+    </div>
+    <div class="deck">
+      <div class="run">
+        <button form="case-form" id="run" type="submit" disabled>Run</button>
+        <button id="stop" type="button" disabled>Stop</button>
+      </div>
+      <div class="views" role="group" aria-label="Show">
+        <button type="button" data-view="speed" aria-pressed="true">Speed</button>
+        <button type="button" data-view="pressure" aria-pressed="false">Pressure</button>
+        <button type="button" data-view="vorticity" aria-pressed="false">Vortices</button>
+        <button type="button" data-view="streamlines" aria-pressed="false">Streamlines</button>
+      </div>
+      <label class="check"><input type="checkbox" id="motion" checked> Tracer particles</label>
+    </div>
+    <p id="message" role="alert"></p>
+    <div class="scale" id="scale"><canvas id="scale-bar" aria-hidden="true"></canvas><p id="caption"></p></div>
+    <p id="probe">Point at the flow to read its values.</p>
+  </section>
+
+  <form id="case-form" class="setup" novalidate>
+    <fieldset>
+      <legend>Ready-made cases</legend>
+      <div class="cases" id="cases"></div>
+    </fieldset>
+    <fieldset>
+      <legend>Body</legend>
+      <label for="shape">Shape</label>
+      <select id="shape" name="shape">
+        <option value="circle">Cylinder</option>
+        <option value="square">Square</option>
+        <option value="ellipse">Ellipse</option>
+        <option value="naca">NACA aerofoil</option>
+        <option value="custom">Your own shape</option>
+      </select>
+      <div id="naca-part" hidden>
+        <label for="naca">NACA four-digit code</label>
+        <input id="naca" name="naca" type="text" inputmode="numeric" maxlength="4" value="0012" autocomplete="off">
+      </div>
+      <div id="custom-part" hidden>
+        <p class="help" id="pad-help">Draw one closed outline, or load a file of x, y points in order around the edge.</p>
+        <canvas id="pad" role="img" aria-label="Drawing area for your shape" aria-describedby="pad-help"></canvas>
+        <button type="button" id="pad-clear">Clear</button>
+        <label class="button" for="outline-file">Load file</label>
+        <input class="visually-hidden" type="file" id="outline-file" accept=".csv,.txt,.dat">
+        <p class="help" id="outline-message" role="status"></p>
+      </div>
+      <label for="angle">Angle of attack <output id="angle-value" for="angle">0°</output></label>
+      <input id="angle" name="angle" type="range" min="-90" max="90" step="1" value="0">
+      <p class="help">Positive angles lift the front edge.</p>
+    </fieldset>
+    <fieldset>
+      <legend>Real speed and size</legend>
+      <div id="real"></div>
+    </fieldset>
+    <fieldset>
+      <legend>Flow and grid</legend>
+      <label for="reynolds">Reynolds number</label>
+      <input id="reynolds" name="reynolds" type="number" min="10" max="10000" step="any" value="100" aria-describedby="reynolds-help">
+      <input id="reynolds-slider" type="range" min="10" max="10000" step="any" aria-label="Reynolds number slider">
+      <p class="help" id="reynolds-help">Any value from 10 to 10,000, then press Run. Based on the body's length.</p>
+      <label for="cells">Cells per body length</label>
+      <input id="cells" name="cells" type="number" min="8" max="200" step="1" value="24" aria-describedby="cells-help">
+      <div class="presets" role="group" aria-label="Common numbers of cells">
+        <button type="button" data-cells="16">16</button>
+        <button type="button" data-cells="24">24</button>
+        <button type="button" data-cells="48">48</button>
+        <button type="button" data-cells="96">96</button>
+      </div>
+      <p class="help" id="cells-help">Any whole number from 8 to 200. Use 24 or more for a cylinder and 48 or more for an aerofoil. Doubling it takes at least 8 times as long.</p>
+      <label for="duration">Flow time</label>
+      <input id="duration" name="duration" type="number" min="5" max="100" step="any" value="60" aria-describedby="duration-help">
+      <p class="help" id="duration-help">5 to 100. In one unit, air travels one body length.</p>
+    </fieldset>
+  </form>
+
+  <section class="analysis" aria-label="Measurements">
+    <dl id="numbers" class="numbers">
+      <div><dt>Drag coefficient</dt><dd id="n-drag">–</dd></div>
+      <div><dt>Lift coefficient</dt><dd id="n-lift">–</dd></div>
+      <div><dt>Lift swing</dt><dd id="n-swing">–</dd></div>
+      <div><dt>Strouhal number</dt><dd id="n-strouhal">–</dd></div>
+      <div><dt>Flow time</dt><dd id="n-time">–</dd></div>
+      <div><dt>Mass error</dt><dd id="n-divergence">–</dd></div>
+    </dl>
+    <h2>In real units</h2>
+    <dl id="real-numbers" class="numbers">
+      <div><dt>Oncoming speed</dt><dd id="r-speed">–</dd></div>
+      <div><dt>Real time covered</dt><dd id="r-time">–</dd></div>
+      <div><dt>Drag per metre of width</dt><dd id="r-drag">–</dd></div>
+      <div><dt>Lift per metre of width</dt><dd id="r-lift">–</dd></div>
+      <div><dt>Shedding frequency</dt><dd id="r-shedding">–</dd></div>
+    </dl>
+    <p id="benchmark"></p>
+    <ul id="warnings"></ul>
+    <figure><figcaption>Drag coefficient <output id="drag-read"></output></figcaption><canvas id="drag-line" role="img" aria-label="Drag coefficient against flow time"></canvas></figure>
+    <figure><figcaption>Lift coefficient <output id="lift-read"></output></figcaption><canvas id="lift-line" role="img" aria-label="Lift coefficient against flow time"></canvas></figure>
+  </section>
+
+  <section class="compare" aria-label="Save">
+    <div>
+      <h2>Save this run</h2>
+      <p>The forces file has flow time, drag and lift coefficients.</p>
+      <button type="button" id="save-forces" disabled>Save forces</button>
+      <button type="button" id="save-picture" disabled>Save picture</button>
+    </div>
+    <div>
+      <h2>What this can and cannot show</h2>
+      <p>This is a thin slice of a body in slow, smooth flow. It is not a full-size aircraft wing, which flies at Reynolds numbers in the millions, with turbulence and wingtips. <a href="/docs#tunnel">How it works and how it was checked</a></p>
+    </div>
+  </section>
+</main>
+<script src="stage.js"></script>
+<script src="charts.js"></script>
+<script src="replay.js"></script>
+<script src="inputs.js"></script>
+<script src="units.js"></script>
+<script src="shapes.js"></script>
+<script src="tunnel.js"></script>
+</body>
+</html>

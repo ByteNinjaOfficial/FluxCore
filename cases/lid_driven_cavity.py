@@ -14,6 +14,7 @@ from fluxcore.storage import save_run
 RESULTS = Path(__file__).resolve().parents[1] / "results" / "cavity"
 WALLS = CavityWalls(top=1.0)
 TOLERANCE = 1e-6
+MAX_STEPS = 500_000
 
 
 def run_name(reynolds, cells, step_factor=1.0, tolerance=TOLERANCE):
@@ -23,12 +24,12 @@ def run_name(reynolds, cells, step_factor=1.0, tolerance=TOLERANCE):
     return f"re{reynolds:g}_n{cells}{suffix}"
 
 
-def run_case(reynolds, cells, step_factor=1.0, tolerance=TOLERANCE):
+def run_case(reynolds, cells, step_factor=1.0, tolerance=TOLERANCE, scheme="euler"):
     """Solve one cavity case, save it, and return (result, grid)."""
     grid = Grid2D(nx=cells, ny=cells)
-    automatic = choose_time_step(grid, SolverSettings(reynolds))
+    automatic = choose_time_step(grid, SolverSettings(reynolds, scheme=scheme))
     settings = SolverSettings(reynolds, time_step=automatic * step_factor,
-                              tolerance=tolerance)
+                              tolerance=tolerance, scheme=scheme, max_steps=MAX_STEPS)
     start = time.perf_counter()
     result = ProjectionSolver(grid, WALLS, settings).run()
     seconds = time.perf_counter() - start
@@ -47,8 +48,10 @@ def main():
                         help="multiply the automatic time step by this")
     parser.add_argument("--tolerance", type=float, default=TOLERANCE,
                         help="velocity change per unit time counted as steady")
+    parser.add_argument("--scheme", choices=("euler", "adams-bashforth"), default="euler",
+                        help="time stepping; adams-bashforth is faster above Re = 400")
     options = parser.parse_args()
-    run_case(options.re, options.cells, options.step_factor, options.tolerance)
+    run_case(options.re, options.cells, options.step_factor, options.tolerance, options.scheme)
 
 
 if __name__ == "__main__":

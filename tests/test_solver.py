@@ -9,7 +9,7 @@ from cases.couette import exact_start_up, solve_couette
 from cases.poiseuille import exact_profile, solve_poiseuille
 from fluxcore import CavityWalls, Grid2D, ProjectionSolver, SolverSettings
 from fluxcore.diagnostics import max_divergence, primary_vortex
-from fluxcore.settings import choose_time_step, time_step_limits
+from fluxcore.settings import choose_time_step, faster_scheme, time_step_limits
 from fluxcore.storage import load_run, save_run
 
 
@@ -20,9 +20,22 @@ class TestSettings(unittest.TestCase):
         self.assertAlmostEqual(limits["convection"], 0.005)
         self.assertAlmostEqual(choose_time_step(g, SolverSettings(400)), 0.004)
 
+    def test_both_schemes_reach_the_same_steady_flow(self):
+        grid, walls = Grid2D(nx=16, ny=16), CavityWalls()
+        euler, second = (ProjectionSolver(grid, walls, SolverSettings(400, scheme=name)).run()
+                         for name in ("euler", "adams-bashforth"))
+        self.assertTrue(euler.converged and second.converged)
+        self.assertLess(second.state.step, euler.state.step)
+        np.testing.assert_allclose(second.state.u, euler.state.u, atol=5e-5)
+
+    def test_faster_scheme_depends_on_the_reynolds_number(self):
+        grid = Grid2D(nx=64, ny=64)
+        self.assertEqual(faster_scheme(grid, 20), "euler")
+        self.assertEqual(faster_scheme(grid, 5000), "adams-bashforth")
+
     def test_invalid_settings(self):
         for bad in ({"reynolds": 0}, {"reynolds": 100, "time_step": -1},
-                    {"reynolds": 100, "tolerance": 0}):
+                    {"reynolds": 100, "tolerance": 0}, {"reynolds": 100, "scheme": "magic"}):
             with self.assertRaises(ValueError):
                 SolverSettings(**bad)
 

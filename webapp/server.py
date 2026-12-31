@@ -5,32 +5,42 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from .simulation import CavityCase, Simulation
+from .tunnel import TunnelCase, TunnelSimulation
 
 HOST = "127.0.0.1"
 STATIC = Path(__file__).resolve().parent / "static"
 FIGURES = STATIC.parents[1] / "docs" / "figures"
 # Only the files listed here can be read through the server.
 PAGES = {"/": (STATIC / "index.html", "text/html"),
+         "/tunnel": (STATIC / "tunnel.html", "text/html"),
          "/docs": (STATIC / "docs.html", "text/html"),
          "/style.css": (STATIC / "style.css", "text/css"),
+         "/tunnel.css": (STATIC / "tunnel.css", "text/css"),
          "/docs.css": (STATIC / "docs.css", "text/css"),
          **{f"/{name}.js": (STATIC / f"{name}.js", "text/javascript")
-            for name in ("stage", "charts", "replay", "app", "docs")},
+            for name in ("stage", "charts", "replay", "inputs", "units", "app", "shapes", "tunnel", "docs")},
          **{f"/fonts/barlow-{weight}-latin.woff2":
             (STATIC / "fonts" / f"barlow-{weight}-latin.woff2", "font/woff2")
             for weight in (400, 500, 600)},
          **{f"/figures/{name}.png": (FIGURES / f"{name}.png", "image/png")
             for name in ("streamlines", "centreline_profiles")}}
 TEXT_KINDS = {"text/html", "text/css", "text/javascript", "application/json"}
-MAX_REQUEST_BYTES = 2000
+MAX_REQUEST_BYTES = 120_000  # room for an outline of 2000 points
 
 
 class Handler(BaseHTTPRequestHandler):
-    """Serves the pages and the calls /api/state, /api/replay, /api/start and /api/stop."""
+    """Serves the pages and four calls for each simulator: state, replay, start, stop.
 
-    @property
-    def simulation(self):
-        return self.server.simulation
+    The cavity answers at /api/... and the wind tunnel at /api/tunnel/...
+    """
+
+    def _simulator(self, path):
+        """Return the simulator, its case class and the call name, or None."""
+        for prefix, simulator in self.server.simulators.items():
+            name = path.removeprefix(prefix)
+            if name != path and "/" not in name:
+                return (*simulator, name)
+        return None, None, None
 
     def _reply(self, code, body, kind="application/json"):
         self.send_response(code)
@@ -57,14 +67,15 @@ class Handler(BaseHTTPRequestHandler):
         if not self._is_local():
             return
         address = urlsplit(self.path)
-        if address.path == "/api/state":
-            report = self.simulation.report()
+        simulation, _, call = self._simulator(address.path)
+        if call == "state":
+            report = simulation.report()
             # The page says which version it has, so nothing is sent twice.
             if parse_qs(address.query).get("seen") == [str(report["version"])]:
                 report = {"version": report["version"], "unchanged": True}
             self._reply_json(200, report)
-        elif address.path == "/api/replay":
-            self._reply_json(200, self.simulation.recording())
+        elif call == "replay":
+            self._reply_json(200, simulation.recording())
         elif address.path in PAGES:
             file, kind = PAGES[address.path]
             self._reply(200, file.read_bytes(), kind)
@@ -72,28 +83,31 @@ class Handler(BaseHTTPRequestHandler):
             self._reply_json(404, {"error": "Not found."})
 
     def do_POST(self):
+        length = self.headers.get("Content-Length", "")
+        if not length.isdigit() or int(length) > MAX_REQUEST_BYTES:
+            self.close_connection = True
+            self._reply_json(413, {"error": "The request is too large."})
+            return
+        # Read it before any refusal: Windows can cut the connection, and lose
+        # the reply, when something sent is left unread.
+        body = self.rfile.read(int(length))
         if not self._is_local():
             return
         # Browsers do not let other websites send JSON here without permission.
         if self.headers.get("Content-Type") != "application/json":
             self._reply_json(415, {"error": "Send JSON."})
             return
-        length = self.headers.get("Content-Length", "")
-        if not length.isdigit() or int(length) > MAX_REQUEST_BYTES:
-            self.close_connection = True
-            self._reply_json(413, {"error": "The request is too large."})
-            return
-        body = self.rfile.read(int(length))
-        if self.path == "/api/stop":
-            self.simulation.stop()
+        simulation, case_type, call = self._simulator(self.path)
+        if call == "stop":
+            simulation.stop()
             self._reply_json(200, {"ok": True})
-        elif self.path == "/api/start":
+        elif call == "start":
             try:
-                case = CavityCase.from_request(json.loads(body))
+                case = case_type.from_request(json.loads(body))
             except ValueError as error:
                 self._reply_json(400, {"error": str(error)})
                 return
-            self.simulation.start(case)
+            simulation.start(case)
             self._reply_json(200, {"ok": True})
         else:
             self._reply_json(404, {"error": "Not found."})
@@ -106,5 +120,7 @@ def create_server(port):
     """Return a server on this computer only. Port 0 picks a free one."""
     server = ThreadingHTTPServer((HOST, port), Handler)
     server.daemon_threads = True
-    server.simulation = Simulation()
+    # The longer address comes first, because both start with /api/.
+    server.simulators = {"/api/tunnel/": (TunnelSimulation(), TunnelCase),
+                         "/api/": (Simulation(), CavityCase)}
     return server

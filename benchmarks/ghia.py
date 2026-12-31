@@ -6,9 +6,9 @@ import numpy as np
 from fluxcore.diagnostics import horizontal_centreline_v, vertical_centreline_u
 
 DATA = Path(__file__).resolve().parent / "data"
-COLUMNS = {100: 1, 400: 2, 1000: 3}
+COLUMNS = {100: 1, 400: 2, 1000: 3, 3200: 4, 5000: 5}
 # (component, Reynolds number): position of a value believed to be a misprint.
-SUSPECT = {("v", 400): 0.9063}
+SUSPECT = {("v", 400): 0.9063, ("u", 3200): 0.4531}
 
 
 def load_ghia(component, reynolds):

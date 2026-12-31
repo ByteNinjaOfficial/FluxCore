@@ -12,7 +12,7 @@ Rules for coding agents and contributors working on FluxCore. Read `README.md` f
 
 ## Numerical conventions
 
-- **Grid:** uniform staggered (MAC) grid. Pressure is at cell centres, `u` on vertical faces and `v` on horizontal faces.
+- **Grid:** uniform staggered (MAC) grid. The wind tunnel uses a stretched one that is uniform around the body. Pressure is at cell centres, `u` on vertical faces and `v` on horizontal faces.
 - **Array order:** `[y, x]`. For `nx` × `ny` cells, `p` is `(ny, nx)`, `u` is `(ny, nx+1)` and `v` is `(ny+1, nx)`.
 - **Units:** the solver works in non-dimensional variables with `U = L = 1`, so the viscous coefficient is `1/Re`. Do not mix dimensional and non-dimensional values.
 - **Space:** second-order central differences.
@@ -51,7 +51,12 @@ FluxCore/
 │   ├── solver.py                Projection method and time loop
 │   ├── diagnostics.py           Measurements of a flow (read only)
 │   ├── postprocessing.py        Plots of flow fields and histories
-│   └── storage.py               Saving and loading runs
+│   ├── storage.py               Saving and loading runs
+│   ├── tunnel_grid.py           Stretched grid around a body
+│   ├── shapes.py                Body outlines, including NACA aerofoils
+│   ├── immersed_body.py         Holds a body still, gives drag and lift
+│   ├── tunnel.py                Wind tunnel time step
+│   └── tunnel_diagnostics.py    Averages, shedding frequency, vorticity
 ├── cases/                       Couette, Poiseuille, cavity and grid demo
 ├── webapp/                      Local web page that runs the solver
 ├── benchmarks/                  Reference data, comparison and report builder
