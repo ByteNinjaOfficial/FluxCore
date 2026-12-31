@@ -149,7 +149,7 @@ function describeUnits() {
 
 function describe() {
   const { status, flow, case: solved } = report;
-  $("status").textContent = status === "failed" ? `The run failed: ${report.message}` : STATUS[status];
+  $("status").textContent = status === "failed" ? `The run failed: ${report.message}` : report.jumping ? "Finding the steady flow" : STATUS[status];
   $("case-name").textContent = `${caseLabel(solved)}, box 1 × ${figures(solved.height / solved.width)}`;
   $("run").textContent = status === "running" ? "Restart" : "Run";
   $("stop").disabled = status !== "running";

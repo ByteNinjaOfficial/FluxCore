@@ -10,6 +10,7 @@ from fluxcore.diagnostics import (cell_centre_velocity, horizontal_centreline_v,
                                   primary_vortex, stream_function,
                                   vertical_centreline_u)
 from fluxcore.settings import faster_scheme
+from fluxcore.steady import SteadySolver
 
 from .runner import Runner
 from .sampling import even_grid, read_at
@@ -25,6 +26,7 @@ MAX_STEPS = 500_000
 LAYER_CELLS = 1.5  # cells wanted across the estimated wall-layer scale, 1 / sqrt(Re)
 UNSTEADY_REYNOLDS = 8000  # about where the standard cavity stops settling
 SECONDS_BETWEEN_SNAPSHOTS = 0.4
+SECONDS_TO_WATCH = 3.0  # then the app solves directly for the steady flow
 MOST_FRAMES = 60  # frames kept for the replay
 FRAME_CELLS = 40  # most cells along the longer side of a replay frame
 
@@ -178,8 +180,15 @@ class Simulation(Runner):
     """Runs cavity cases."""
 
     def _solve(self, case, stop):
+        """Show the flow start from rest, then go straight to the steady flow.
+
+        The normal time steps then have to confirm that the flow is steady. If no
+        steady flow is found directly, they simply carry on until it settles.
+        """
         grid, walls = case.grid(), case.walls()
         history, last = [], 0.0
+        began = time.monotonic()
+        may_jump = case.reynolds <= UNSTEADY_REYNOLDS
 
         def snapshot(state, row):
             step, flow_time, change, divergence = row[:4]
@@ -194,7 +203,7 @@ class Simulation(Runner):
             if time.monotonic() - last > SECONDS_BETWEEN_SNAPSHOTS:
                 snapshot(state, row)
                 last = time.monotonic()
-            return stop.is_set()
+            return stop.is_set() or (may_jump and time.monotonic() - began > SECONDS_TO_WATCH)
 
         solver = ProjectionSolver(grid, walls, SolverSettings(
             reynolds=case.reynolds, max_steps=MAX_STEPS,
@@ -202,6 +211,16 @@ class Simulation(Runner):
         self._publish(time_step=solver.time_step, warnings=case.warnings())
         recorder = Recorder(solver)
         result = solver.run(on_check=on_check)
+        if result.status == "stopped" and not stop.is_set():
+            may_jump = False
+            state = result.state
+            self._publish(jumping=True)
+            steady = SteadySolver(grid, walls).solve(case.reynolds, stop.is_set)
+            if steady is not None:
+                state.u[:], state.v[:] = steady
+                state.last_rates = None
+            self._publish(jumping=False)
+            result = solver.run(state, on_check)
         if result.status != "unstable" and len(result.history):
             snapshot(result.state, result.history[-1])
             self._keep_recording(recorder.recording(result.state))
