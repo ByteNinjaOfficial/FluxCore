@@ -44,17 +44,19 @@ FluxCore/
 ├── fluxcore/                    Reusable solver package
 │   ├── grid.py                  Staggered grid and array shapes
 │   ├── operators.py             Divergence, gradient and Laplacian
-│   ├── settings.py              Re, grid size, time step, tolerances (planned)
-│   ├── boundary_conditions.py   Wall faces and ghost values (planned)
-│   ├── momentum.py              Convection and diffusion (planned)
-│   ├── pressure.py              Pressure matrix and solver (planned)
-│   ├── solver.py                Projection and time loop (planned)
-│   └── postprocessing.py        Plots, profiles and histories (planned)
-├── cases/                       Runnable scripts: grid demo now, flow cases later
-├── benchmarks/                  Reference data and comparisons (planned)
+│   ├── settings.py              Run settings and time-step limits
+│   ├── boundary_conditions.py   Cavity walls and periodic channel
+│   ├── momentum.py              Convection and diffusion
+│   ├── pressure.py              Pressure matrix and solver
+│   ├── solver.py                Projection method and time loop
+│   ├── diagnostics.py           Measurements of a flow (read only)
+│   ├── postprocessing.py        Plots of flow fields and histories
+│   └── storage.py               Saving and loading runs
+├── cases/                       Couette, Poiseuille, cavity and grid demo
+├── benchmarks/                  Reference data, comparison and report builder
 ├── tests/                       Automated tests
-├── docs/                        Numerical notes and implementation plans
-├── results/                     Generated output, ignored by Git
+├── docs/                        Report, results, figures, numerical notes, plans
+├── results/                     Raw run output, ignored by Git
 ├── requirements.txt
 └── README.md
 ```

@@ -98,7 +98,7 @@ def history_figure(runs):
     fig, axes = plt.subplots(1, 3, figsize=(13, 4.2), layout="constrained", sharey=True)
     for ax, reynolds in zip(axes, REYNOLDS):
         plot_history(ax, runs[reynolds, CELLS[-1]][0], f"Re = {reynolds}, 128 × 128")
-    axes[0].legend(fontsize=8, loc="center right")
+    axes[0].legend(fontsize=8, loc="lower left", bbox_to_anchor=(0.02, 0.32))
     save(fig, "convergence_history")
 
 

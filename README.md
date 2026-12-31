@@ -6,7 +6,9 @@ The aim is to build a small CFD solver from first principles, so that every step
 
 ## Status
 
-Version 0.1.0. The staggered grid and basic operators are in place and tested. Boundary conditions, momentum terms and the pressure solver are still to come, so FluxCore does not simulate flow yet.
+Version 1.0.0. FluxCore solves the lid-driven cavity at Re = 100, 400 and 1000, and reproduces Couette and Poiseuille flow. See the [technical report](docs/technical_report.md) for the results and limits.
+
+![Streamlines at Re = 100, 400 and 1000](docs/figures/streamlines.png)
 
 ## Scope
 
@@ -15,23 +17,6 @@ Version 0.1.0. The staggered grid and basic operators are in place and tested. B
 - Uniform grids on rectangular domains
 
 Turbulence, complex geometry and three-dimensional flow are outside the current scope.
-
-## Roadmap
-
-1. Mathematical foundation and grid generation
-2. Spatial and time discretisation
-3. Couette and Poiseuille flow, checked against exact solutions
-4. Pressure–velocity coupling with the projection method
-5. Complete 2D Navier–Stokes solver
-6. Lid-driven cavity benchmark at Re = 100, 400 and 1000, with a grid independence study
-7. Plots and documentation
-
-## Planned outputs
-
-- Velocity and pressure contours
-- Streamlines
-- Convergence history
-- Velocity profiles compared with exact solutions and published data
 
 ## Setup
 
@@ -48,7 +33,31 @@ Run the tests:
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
-Draw the grid and check the divergence operator. The figure is saved in `results/`:
+## Running the cases
+
+Couette and Poiseuille flow, compared with their exact solutions:
+
+```powershell
+.\.venv\Scripts\python.exe -m cases.couette
+.\.venv\Scripts\python.exe -m cases.poiseuille
+```
+
+One cavity case, which takes a few seconds and is saved in `results/cavity/`:
+
+```powershell
+.\.venv\Scripts\python.exe -m cases.lid_driven_cavity --re 100 --cells 64
+```
+
+All the runs behind the report, then the figures and tables. The longest run takes several minutes:
+
+```powershell
+foreach ($re in 100, 400, 1000) { foreach ($n in 32, 64, 128) { .\.venv\Scripts\python.exe -m cases.lid_driven_cavity --re $re --cells $n } }
+.\.venv\Scripts\python.exe -m cases.lid_driven_cavity --re 100 --cells 64 --step-factor 0.5
+.\.venv\Scripts\python.exe -m cases.lid_driven_cavity --re 100 --cells 64 --tolerance 1e-8
+.\.venv\Scripts\python.exe -m benchmarks.report
+```
+
+A picture of the staggered grid, with an accuracy check of the divergence operator:
 
 ```powershell
 .\.venv\Scripts\python.exe -m cases.demo_grid
@@ -63,23 +72,27 @@ FluxCore/
 ├── fluxcore/                    Reusable solver package
 │   ├── grid.py                  Staggered grid and array shapes
 │   ├── operators.py             Divergence, gradient and Laplacian
-│   ├── settings.py              Re, grid size, time step, tolerances (planned)
-│   ├── boundary_conditions.py   Wall faces and ghost values (planned)
-│   ├── momentum.py              Convection and diffusion (planned)
-│   ├── pressure.py              Pressure matrix and solver (planned)
-│   ├── solver.py                Projection and time loop (planned)
-│   └── postprocessing.py        Plots, profiles and histories (planned)
-├── cases/                       Runnable scripts: grid demo now, flow cases later
-├── benchmarks/                  Reference data and comparisons (planned)
+│   ├── settings.py              Run settings and time-step limits
+│   ├── boundary_conditions.py   Cavity walls and periodic channel
+│   ├── momentum.py              Convection and diffusion
+│   ├── pressure.py              Pressure matrix and solver
+│   ├── solver.py                Projection method and time loop
+│   ├── diagnostics.py           Measurements of a flow (read only)
+│   ├── postprocessing.py        Plots of flow fields and histories
+│   └── storage.py               Saving and loading runs
+├── cases/                       Couette, Poiseuille, cavity and grid demo
+├── benchmarks/                  Reference data, comparison and report builder
 ├── tests/                       Automated tests
-├── docs/                        Numerical notes and implementation plans
-├── results/                     Generated output, ignored by Git
+├── docs/                        Report, results, figures, numerical notes, plans
+├── results/                     Raw run output, ignored by Git
 ├── requirements.txt
 └── README.md
 ```
 
 ## Documentation
 
+- [Technical report](docs/technical_report.md)
+- [Benchmark results](docs/benchmark_results.md)
 - [Numerical formulation](docs/numerical_formulation.md)
 - [Implementation plan, version 2 (current)](docs/plans/implementation_plan_v2.pdf)
 - [Implementation plan, version 1](docs/plans/implementation_plan_v1.pdf)
