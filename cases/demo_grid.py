@@ -1,7 +1,11 @@
 """Visualize the staggered grid and verify the divergence operator."""
+from pathlib import Path
+
 import numpy as np
 import matplotlib.pyplot as plt
 from fluxcore import Grid2D, divergence
+
+OUTPUT = Path(__file__).resolve().parents[1] / "results" / "grid.png"
 
 
 def main():
@@ -25,8 +29,9 @@ def main():
     ax.set(xlabel="x (m)", ylabel="y (m)", title="FluxCore — staggered grid (MAC)",
            aspect="equal", xlim=(-0.06, 1.06), ylim=(-0.06, 1.06))
     ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.08), ncol=3, fontsize=9)
-    fig.savefig("grid.png", dpi=180)
-    print("Saved grid.png")
+    OUTPUT.parent.mkdir(exist_ok=True)
+    fig.savefig(OUTPUT, dpi=180)
+    print(f"Saved {OUTPUT.name} in {OUTPUT.parent.name}/")
 
     # Analytic test: divergence of U=(sin(pi*x), sin(pi*y))
     # is pi*cos(pi*x)+pi*cos(pi*y). This is not a flow solution.

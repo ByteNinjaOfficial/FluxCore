@@ -1,4 +1,17 @@
+# Python
 .venv/
 __pycache__/
 *.py[cod]
-grid.png
+
+# Generated output
+results/
+
+# Archives
+*.zip
+
+# Local agent and MCP configuration
+.agents/
+.claude/
+.codex/
+.mcp.json
+opencode.json

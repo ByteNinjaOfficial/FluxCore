@@ -4,7 +4,7 @@ Rules for coding agents and contributors working on FluxCore. Read `README.md` f
 
 ## Working principles
 
-- This is a learning project by an aeronautical engineering student. Prefer clear code that follows the equations over clever or compact code.
+- FluxCore is a shared learning project. Contributors may come from aeronautics or from software, so write for both. Prefer clear code that follows the equations over clever or compact code.
 - Explain the physics and the numerical reason for a change, in plain language.
 - Build one stage of the roadmap at a time. Do not start a stage until the checks for the previous one pass.
 - Do only what was asked. Suggest extra work instead of adding it.
@@ -14,19 +14,60 @@ Rules for coding agents and contributors working on FluxCore. Read `README.md` f
 
 - **Grid:** uniform staggered (MAC) grid. Pressure is at cell centres, `u` on vertical faces and `v` on horizontal faces.
 - **Array order:** `[y, x]`. For `nx` × `ny` cells, `p` is `(ny, nx)`, `u` is `(ny, nx+1)` and `v` is `(ny+1, nx)`.
-- **Units:** SI, with density `rho` in kg/m³ and kinematic viscosity `nu` in m²/s. Benchmark cases may use unit length, speed and density.
+- **Units:** the solver works in non-dimensional variables with `U = L = 1`, so the viscous coefficient is `1/Re`. Do not mix dimensional and non-dimensional values.
 - **Space:** second-order central differences.
 - **Convection:** conservative form, for example `d(uu)/dx + d(uv)/dy`.
-- **Pressure:** projection method, solving `laplacian(p) = (rho/dt) * div(u*)`. Use zero normal pressure gradient at solid walls. When every boundary is of that type, fix the pressure in one cell.
+- **Pressure:** projection method, solving `laplacian(p) = div(u*) / dt` in non-dimensional form. Use zero normal pressure gradient at solid walls. When every boundary is of that type, fix the pressure in one cell.
 - **Consistency:** the pressure equation must use the same discrete divergence and gradient as the velocity correction.
 - **Time step:** respect the diffusion and convection stability limits. Do not hide an instability by clipping values or adding unexplained damping.
+
+## Design principles
+
+Use these where they make the code easier to understand, test or change. Do not add layers, classes or patterns only to satisfy a principle.
+
+- **SOLID:**
+  - Give each module, class and function one clear job.
+  - Add new flow cases or boundary conditions by adding code, not by editing the solver core.
+  - Any boundary condition or pressure solver must be usable wherever another of its kind is expected.
+  - Keep interfaces small, and pass in only what a function needs.
+  - The solver core must not depend on plotting, file handling or a particular flow case.
+- **CQRS, in its simple form:** keep code that changes the flow state (such as advancing a time step) apart from code that only reads it (such as computing divergence, residuals or profiles). Reading results must never change them. Separate read and write models, command buses and similar infrastructure are not needed unless the project grows to require them.
+- **DRY:** define each formula, constant and setting once. Do not merge code that only looks similar but represents different physics.
+- **KISS and YAGNI:** choose the simplest design that meets the current stage, and do not build for features that are not planned.
+
+## Folder structure
+
+This layout follows `docs/plans/implementation_plan_v2.pdf`. Create files and folders when a stage needs them, not in advance.
+
+```text
+FluxCore/
+├── fluxcore/                    Reusable solver package
+│   ├── grid.py                  Staggered grid and array shapes
+│   ├── operators.py             Divergence, gradient and Laplacian
+│   ├── settings.py              Re, grid size, time step, tolerances (planned)
+│   ├── boundary_conditions.py   Wall faces and ghost values (planned)
+│   ├── momentum.py              Convection and diffusion (planned)
+│   ├── pressure.py              Pressure matrix and solver (planned)
+│   ├── solver.py                Projection and time loop (planned)
+│   └── postprocessing.py        Plots, profiles and histories (planned)
+├── cases/                       Runnable scripts: grid demo now, flow cases later
+├── benchmarks/                  Reference data and comparisons (planned)
+├── tests/                       Automated tests
+├── docs/                        Numerical notes and implementation plans
+├── results/                     Generated output, ignored by Git
+├── requirements.txt
+└── README.md
+```
+
+- Cases use the package; the package never imports from `cases/`, `benchmarks/` or `tests/`.
+- Use lowercase `snake_case` for files and functions, and `PascalCase` for classes.
+- Split a file when it takes on a second job, not because it reaches a certain length.
 
 ## Code rules
 
 - Python 3.11 or 3.12. Use NumPy, SciPy and Matplotlib; ask before adding another dependency.
 - Use NumPy array operations instead of cell-by-cell loops in the solver.
 - Factorise the pressure matrix once and reuse it while the grid and boundary conditions stay the same.
-- Keep the grid, operators, boundary conditions, solver, plotting and validation in separate modules.
 - Give each public function a short docstring stating its array shapes and units.
 - Name physical constants and settings. Do not bury unexplained numbers in the code.
 
@@ -42,18 +83,20 @@ Rules for coding agents and contributors working on FluxCore. Read `README.md` f
 
 ## Git rules
 
-- Remote: `git@github-personal:ByteNinjaOfficial/FluxCore.git`. Always use the `github-personal` SSH alias.
-- Set the commit identity locally in this repository. Do not change the global Git identity.
-- Commit or push only when the owner asks. A request to commit is not a request to push.
+- Each contributor uses their own GitHub account, credentials and commit identity. Never commit or push as someone else.
+- Before the first commit in a session, check `git remote -v`, `git config user.name` and `git config user.email`. If anything looks wrong, ask; do not change the global Git identity.
+- Commit or push only when the contributor you are working with asks. A request to commit is not a request to push.
+- Pull the latest changes before starting work. Do not overwrite or discard another contributor's changes; ask when there is a conflict.
 - Stage files by name. Do not use `git add .` or `git add -A`.
 - Review `git status` and `git diff --staged` before each commit.
 - Keep commits small, with short messages that say what changed.
 - Do not add AI attribution to commits or pull requests: no `Co-Authored-By` lines for AI tools, no "Generated with" text and no AI tags.
-- Do not force-push, hard-reset or rewrite history without explicit approval.
+- Do not force-push, hard-reset or rewrite history without agreement from all contributors.
 
 ## Files and secrets
 
 - Never commit passwords, tokens, SSH keys or `.env` files.
 - Do not commit virtual environments, caches, zip archives or bulky simulation output.
-- Do not commit local agent or MCP configuration (`.agents/`, `.claude/`, `.codex/`, `.mcp.json`, `opencode.json`) unless the owner asks.
-- GitHub MCP access uses browser sign-in as `ByteNinjaOfficial`. Confirm the account with `get_me` before using it, and never add a personal access token.
+- Do not commit local agent or MCP configuration (`.agents/`, `.claude/`, `.codex/`, `.mcp.json`, `opencode.json`) unless the contributors agree to share it.
+- Keep personal details, account names and machine-specific paths out of shared files.
+- If you use GitHub MCP, sign in with your own account and confirm it with `get_me` first. Never store an access token in the project.
