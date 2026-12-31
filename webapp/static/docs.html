@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FluxCore docs</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="docs.css">
+</head>
+<body>
+<header class="bar">
+  <a class="brand" href="/">FluxCore</a>
+  <nav aria-label="Main">
+    <a href="/">Simulator</a>
+    <a href="/docs" aria-current="page">Docs</a>
+  </nav>
+</header>
+<div class="manual">
+<nav class="contents" aria-label="On this page">
+  <p>Understand it</p>
+  <ul>
+    <li><a href="#about">What FluxCore does</a></li>
+    <li><a href="#problem">The flow problem</a></li>
+    <li><a href="#equations">The equations</a></li>
+    <li><a href="#grid">The staggered grid</a></li>
+    <li><a href="#step">One time step</a></li>
+  </ul>
+  <p>Use it</p>
+  <ul>
+    <li><a href="#simulator">Using the simulator</a></li>
+    <li><a href="#cases">Cases to try</a></li>
+    <li><a href="#reading">Reading the results</a></li>
+    <li><a href="#units">Real sizes and speeds</a></li>
+    <li><a href="#own-case">Your own case in Python</a></li>
+  </ul>
+  <p>Trust it</p>
+  <ul>
+    <li><a href="#checks">How it was checked</a></li>
+    <li><a href="#accuracy">Accuracy</a></li>
+    <li><a href="#limits">Limits</a></li>
+    <li><a href="#questions">Questions you may be asked</a></li>
+    <li><a href="#code">Where things are in the code</a></li>
+    <li><a href="#problems">If something goes wrong</a></li>
+    <li><a href="#sources">Sources</a></li>
+  </ul>
+</nav>
+<main>
+<h1>How FluxCore works, and how to use it</h1>
+
+<section id="about">
+<h2>What FluxCore does</h2>
+<p class="lead">FluxCore calculates how a viscous fluid moves inside a box when one or more walls slide. It solves the Navier–Stokes equations directly, using a method written from first principles in Python.</p>
+<p>Commercial tools such as ANSYS Fluent do the same job behind menus. Here every step is open: you can read it, change it and check it.</p>
+<figure>
+  <img src="/figures/streamlines.png" width="1690" height="598" alt="Streamlines in the cavity at Reynolds numbers 100, 400 and 1000. The main vortex moves towards the centre and two corner vortices grow.">
+  <figcaption>Streamlines on a 128 × 128 grid. Blue lines turn clockwise and orange lines anticlockwise.</figcaption>
+</figure>
+</section>
+
+<section id="problem">
+<h2>The flow problem</h2>
+<p>The main case is the <strong>lid-driven cavity</strong>: a closed square box whose top wall slides sideways at constant speed. The lid drags the fluid along, the fluid turns down at the far wall, and a vortex forms.</p>
+<p>The geometry is simple and the published data is trusted, so it is a standard test for flow solvers. It still contains shear layers, separation, recirculation and a pressure field driven by the flow.</p>
+<p>One number controls the result, the Reynolds number:</p>
+<math display="block"><mi>Re</mi><mo>=</mo><mfrac><mrow><mi>U</mi><mi>L</mi></mrow><mi>ν</mi></mfrac></math>
+<p>U is the reference wall speed, L the reference length and ν the kinematic viscosity. A low Reynolds number means viscosity dominates and the flow is smooth and slow to turn. A high one means inertia dominates and the layers next to the walls become thin.</p>
+</section>
+
+<section id="equations">
+<h2>The equations</h2>
+<p>FluxCore solves conservation of mass and momentum for an incompressible Newtonian fluid. Lengths are divided by L, velocities by U and pressure by ρU².</p>
+<h3>Conservation of mass</h3>
+<math display="block"><mfrac><mrow><mo>∂</mo><mi>u</mi></mrow><mrow><mo>∂</mo><mi>x</mi></mrow></mfrac><mo>+</mo><mfrac><mrow><mo>∂</mo><mi>v</mi></mrow><mrow><mo>∂</mo><mi>y</mi></mrow></mfrac><mo>=</mo><mn>0</mn></math>
+<h3>Conservation of momentum in x</h3>
+<math display="block"><mfrac><mrow><mo>∂</mo><mi>u</mi></mrow><mrow><mo>∂</mo><mi>t</mi></mrow></mfrac><mo>+</mo><mfrac><mrow><mo>∂</mo><mo stretchy="false">(</mo><msup><mi>u</mi><mn>2</mn></msup><mo stretchy="false">)</mo></mrow><mrow><mo>∂</mo><mi>x</mi></mrow></mfrac><mo>+</mo><mfrac><mrow><mo>∂</mo><mo stretchy="false">(</mo><mi>u</mi><mi>v</mi><mo stretchy="false">)</mo></mrow><mrow><mo>∂</mo><mi>y</mi></mrow></mfrac><mo>=</mo><mo>−</mo><mfrac><mrow><mo>∂</mo><mi>p</mi></mrow><mrow><mo>∂</mo><mi>x</mi></mrow></mfrac><mo>+</mo><mfrac><mn>1</mn><mi>Re</mi></mfrac><mrow><mo>(</mo><mfrac><mrow><msup><mo>∂</mo><mn>2</mn></msup><mi>u</mi></mrow><mrow><mo>∂</mo><msup><mi>x</mi><mn>2</mn></msup></mrow></mfrac><mo>+</mo><mfrac><mrow><msup><mo>∂</mo><mn>2</mn></msup><mi>u</mi></mrow><mrow><mo>∂</mo><msup><mi>y</mi><mn>2</mn></msup></mrow></mfrac><mo>)</mo></mrow></math>
+<p>The y equation has the same form, with u and v swapped and x and y swapped. Reading from left to right, the terms are: how the velocity changes in time, how the flow carries its own momentum, the push from pressure, and the spreading of momentum by viscosity.</p>
+<p><strong>Pressure is the difficult part.</strong> In a gas at high speed, pressure follows from density and temperature. Here the density is constant, so no equation gives pressure directly. It takes whatever value stops fluid from piling up anywhere.</p>
+</section>
+
+<section id="grid">
+<h2>The staggered grid</h2>
+<p>The box is divided into equal cells. Pressure is stored at the centre of each cell, and velocities on its faces.</p>
+<figure class="drawing">
+<svg viewBox="0 0 560 250" role="img" aria-label="One grid cell: pressure at the centre, u on the left and right faces, v on the top and bottom faces">
+  <rect x="200" y="45" width="160" height="160" fill="#dbe9eb" stroke="#51646c" stroke-width="1.5"/>
+  <circle cx="280" cy="125" r="6" fill="#16262d"/>
+  <g stroke="#0a666e" stroke-width="3" fill="#0a666e">
+    <path d="M178 125h34" fill="none"/><path d="M210 118l12 7-12 7z" stroke="none"/>
+    <path d="M338 125h34" fill="none"/><path d="M370 118l12 7-12 7z" stroke="none"/>
+    <path d="M280 227v-34" fill="none"/><path d="M273 195l7-12 7 12z" stroke="none"/>
+    <path d="M280 67v-34" fill="none"/><path d="M273 35l7-12 7 12z" stroke="none"/>
+  </g>
+  <g fill="#16262d" font-size="15">
+    <text x="280" y="152" text-anchor="middle">pressure p</text>
+    <text x="168" y="130" text-anchor="end">u, left face</text>
+    <text x="392" y="130">u, right face</text>
+    <text x="298" y="36">v, top face</text>
+    <text x="298" y="228">v, bottom face</text>
+  </g>
+</svg>
+</figure>
+<p>The flow through each face is then known exactly where it is needed to check mass. Storing everything at one point is simpler, but it lets a false checkerboard pattern appear in the pressure.</p>
+<p>Derivatives become differences between neighbours. All of them are second-order accurate: halve the cell size and the error should fall about four times.</p>
+</section>
+
+<section id="step">
+<h2>One time step</h2>
+<p>The solver starts from fluid at rest and repeats three steps until the flow stops changing. This is called the projection method.</p>
+<ol class="steps">
+  <li><h3>Predict</h3><p>Move the velocity forward using convection and viscosity, ignoring pressure. The result, u*, does not conserve mass yet.</p></li>
+  <li><h3>Solve for pressure</h3><p>Find the pressure field that will cancel the mass error in every cell at once.</p>
+  <math display="block"><msup><mo>∇</mo><mn>2</mn></msup><mi>p</mi><mo>=</mo><mfrac><mn>1</mn><mrow><mi>Δ</mi><mi>t</mi></mrow></mfrac><mspace width="0.2em"/><mo>∇</mo><mo>·</mo><msup><mi>𝐮</mi><mo>*</mo></msup></math></li>
+  <li><h3>Correct</h3><p>Subtract the pressure gradient. Mass is now conserved to rounding error.</p>
+  <math display="block"><msup><mi>𝐮</mi><mtext>new</mtext></msup><mo>=</mo><msup><mi>𝐮</mi><mo>*</mo></msup><mo>−</mo><mi>Δ</mi><mi>t</mi><mspace width="0.2em"/><mo>∇</mo><mi>p</mi></math></li>
+</ol>
+<p>The time step must stay small, or the calculation blows up. FluxCore uses 0.8 times the smallest of three limits: viscous diffusion across a cell, a limit from combining convection with this simple time stepping, and the time to cross one cell.</p>
+<p>The flow counts as steady when the velocity changes by less than 10⁻⁶ per unit of flow time, three checks in a row.</p>
+</section>
+
+<section id="simulator">
+<h2>Using the simulator</h2>
+<ol>
+  <li>Pick a ready-made case, or set the Reynolds number, grid and box size yourself.</li>
+  <li>Set wall speeds with the sliders around the box. Amber always marks a moving wall. Positive speeds point right or up.</li>
+  <li>Press <strong>Run</strong>. The line under the title fills as the flow settles.</li>
+  <li>Switch between speed, pressure and streamlines, and point at the flow or a plot to read exact values.</li>
+  <li>When a run ends, press <strong>Replay</strong> to watch the flow develop from rest, or drag the slider to any moment.</li>
+</ol>
+<p>The bright particles follow the calculated velocity. They show the flow as it is at that moment, at a slowed-down pace. Turn them off to see arrows instead.</p>
+<h3>Comparing results</h3>
+<p><strong>Pin curves</strong> keeps the current curves on the plots while you run another case. It is the quickest way to see whether a finer grid changes the answer.</p>
+<p><strong>Choose file</strong> adds your own data from Fluent, OpenFOAM, a paper or an experiment. The file needs two columns, position and velocity. A heading row is optional:</p>
+<pre><code>y,u
+0,0
+0.25,-0.17
+0.5,-0.21
+1,1</code></pre>
+</section>
+
+<section id="cases">
+<h2>Cases to try</h2>
+<p>Each link opens the simulator and runs the case. It replaces any run in progress.</p>
+<div class="wide"><table>
+<thead><tr><th scope="col">Case</th><th scope="col">What to look for</th></tr></thead>
+<tbody>
+<tr><td><a href="/?case=standard">Standard cavity</a></td><td>One clockwise vortex above the centre, with a tiny vortex in each lower corner</td></tr>
+<tr><td><a href="/?case=re400">Faster flow, Re 400</a></td><td>The vortex moves towards the centre and the corner vortices grow</td></tr>
+<tr><td><a href="/?case=opposite">Opposite walls</a></td><td>A symmetric vortex, exactly in the centre</td></tr>
+<tr><td><a href="/?case=together">Walls moving together</a></td><td>Two mirror-image vortices turning in opposite directions</td></tr>
+<tr><td><a href="/?case=tall">Tall box</a></td><td>A second, much weaker vortex below the first. Use the streamlines view.</td></tr>
+<tr><td><a href="/?case=spin">Four walls spinning</a></td><td>All four walls drive one strong vortex</td></tr>
+<tr><td><a href="/?case=coarse">Grid too coarse, Re 1000</a></td><td>The curves miss the published points. That gap is grid error.</td></tr>
+</tbody>
+</table></div>
+<p>For a first grid study, run the standard cavity with 16 cells, pin the curves, then run 32 and 64.</p>
+</section>
+
+<section id="reading">
+<h2>Reading the results</h2>
+<dl class="terms">
+  <dt>Speed</dt><dd>Fast fluid follows the moving wall and the wall it runs into. The vortex centre is nearly still.</dd>
+  <dt>Pressure</dt><dd>Only differences matter, so the average is set to zero. Pressure is low in the vortex core and high where the lid pushes fluid into a wall. It has no finite value at the two lid corners, so the colours are capped.</dd>
+  <dt>Streamlines</dt><dd>In steady flow, fluid follows these lines. Closed loops are vortices.</dd>
+  <dt>Mass error</dt><dd>The largest imbalance between flow into and out of any cell. It should be about 10⁻¹² or smaller, which is rounding error.</dd>
+  <dt>How fast the flow is still changing</dt><dd>This should fall steadily to 10⁻⁶. A curve that levels off early means the flow has not settled.</dd>
+</dl>
+<p>Before trusting a new case, run it on two grids. If the curves barely move, the grid is fine enough.</p>
+</section>
+
+<section id="units">
+<h2>Real sizes and speeds</h2>
+<p>FluxCore works without units. For a real case, choose L and U, then calculate Re = UL/ν.</p>
+<p>For example, take a 1 cm box of oil with ν = 10⁻⁴ m²/s and a lid moving at 1 m/s. Then Re = 1 × 0.01 / 10⁻⁴ = 100. To convert the results back, multiply lengths by L, velocities by U, times by L/U and pressures by ρU².</p>
+</section>
+
+<section id="own-case">
+<h2>Your own case in Python</h2>
+<p>The simulator is a front end for the <code>fluxcore</code> package. This script solves a tall box directly:</p>
+<pre><code>from fluxcore import (CavityWalls, Grid2D,
+                      ProjectionSolver, SolverSettings)
+from fluxcore.diagnostics import primary_vortex
+
+grid = Grid2D(nx=32, ny=64, lx=1.0, ly=2.0)
+walls = CavityWalls(top=1.0)
+settings = SolverSettings(reynolds=200)
+
+result = ProjectionSolver(grid, walls, settings).run()
+print(result.status, "after", result.state.step, "steps")
+print("Main vortex:", primary_vortex(result.state.u, grid))</code></pre>
+<p>Save it in the <code>cases</code> folder as <code>my_case.py</code>, then run this from the project folder:</p>
+<pre><code>.\.venv\Scripts\python.exe -m cases.my_case</code></pre>
+<p>The file <code>docs/user_guide.md</code> has a longer version that also draws pictures, and explains channel flow.</p>
+</section>
+
+<section id="checks">
+<h2>How it was checked</h2>
+<p>Each part was tested against a known answer before the parts were joined.</p>
+<div class="wide"><table>
+<thead><tr><th scope="col">Test</th><th scope="col">Result</th></tr></thead>
+<tbody>
+<tr><td>Convection, diffusion and divergence on smooth fields</td><td>Second-order accurate</td></tr>
+<tr><td>Pressure solver against an exact cosine solution</td><td>Second-order accurate</td></tr>
+<tr><td>Couette flow, a sliding wall over a fixed one</td><td>Largest error 6 × 10⁻⁷</td></tr>
+<tr><td>Poiseuille flow, a pushed channel flow</td><td>Error falls exactly as second order predicts</td></tr>
+<tr><td>Lid direction reversed</td><td>Exact mirror image</td></tr>
+</tbody>
+</table></div>
+<p>The project runs these checks, and more, as automated tests.</p>
+</section>
+
+<section id="accuracy">
+<h2>Accuracy</h2>
+<p>The cavity results are compared with Ghia, Ghia and Shin (1982), the most widely used benchmark for this flow. These are the largest differences on a 128 × 128 grid, as a fraction of the lid speed:</p>
+<div class="wide"><table id="accuracy-table">
+<thead><tr><th scope="col">Re</th><th scope="col">u, vertical centreline</th><th scope="col">v, horizontal centreline</th></tr></thead>
+<tbody>
+<tr><td>100</td><td>0.0049</td><td>0.0091</td></tr>
+<tr><td>400</td><td>0.0020</td><td>0.0051</td></tr>
+<tr><td>1000</td><td>0.0030</td><td>0.0124</td></tr>
+</tbody>
+</table></div>
+<p>The Re = 400 row leaves out one published value, v at x = 0.9063, which does not fit its neighbours and is probably a misprint. With it included, the largest difference in v is 0.1495.</p>
+<figure>
+  <img src="/figures/centreline_profiles.png" width="1690" height="1092" loading="lazy" alt="Velocity profiles along both centrelines for three Reynolds numbers and three grids, with the published points. The finest grid passes through nearly all of them.">
+  <figcaption>Three grids against the published points. The coarse grid falls short at higher Reynolds numbers.</figcaption>
+</figure>
+<p>The estimated error from the grid itself is at most 0.2% at Re = 100, 0.9% at Re = 400, and about 2 to 3% at Re = 1000. Re = 1000 is the least accurate because its wall layers are thin and few cells fit across them.</p>
+</section>
+
+<section id="limits">
+<h2>Limits</h2>
+<ul>
+  <li>Two-dimensional, laminar, incompressible flow only.</li>
+  <li>Rectangular boxes and straight channels. No aerofoils or curved shapes.</li>
+  <li>No turbulence model. The simulator stops at Re = 1000, the highest value checked.</li>
+  <li>The benchmark is another calculation, not an experiment.</li>
+  <li>The benchmark values were copied from typed tables and still need checking against the original paper.</li>
+</ul>
+</section>
+
+<section id="questions">
+<h2>Questions you may be asked</h2>
+<details><summary>Why is there no equation for pressure?</summary><p>The density is constant, so the gas law does not apply. Pressure takes whatever value keeps the flow divergence-free. The projection method finds that value at every step.</p></details>
+<details><summary>Why use a staggered grid?</summary><p>It links each pressure directly to the velocities around it, which prevents checkerboard pressure patterns.</p></details>
+<details><summary>What limits the time step?</summary><p>Viscous diffusion on fine grids at low Reynolds number, and convection at higher Reynolds number.</p></details>
+<details><summary>How do you know the answer is right?</summary><p>The operators converge at second order, two simple flows match exact solutions, and the cavity matches published results at three Reynolds numbers.</p></details>
+<details><summary>Is this verification or validation?</summary><p>Mostly verification: it shows that the equations are solved correctly. Validation would compare with an experiment. The cavity benchmark is itself a calculation.</p></details>
+<details><summary>Why write a solver when Fluent exists?</summary><p>To understand what such tools do: how grids, time steps and pressure solvers affect the answer, and when to distrust a result.</p></details>
+<details><summary>What would you improve next?</summary><p>Refine the grid near the walls, since that is where Re = 1000 loses accuracy. After that, add an inlet and outlet to study a backward-facing step.</p></details>
+</section>
+
+<section id="code">
+<h2>Where things are in the code</h2>
+<p>Start with the function <code>advance</code> in <code>solver.py</code>. It is one time step, in the order described above.</p>
+<div class="wide"><table>
+<thead><tr><th scope="col">Physics</th><th scope="col">File in <code>fluxcore/</code></th></tr></thead>
+<tbody>
+<tr><td>Cells, faces and their positions</td><td><code>grid.py</code></td></tr>
+<tr><td>No slip and no flow through walls</td><td><code>boundary_conditions.py</code></td></tr>
+<tr><td>Convection and viscosity</td><td><code>momentum.py</code></td></tr>
+<tr><td>Divergence, the mass error</td><td><code>operators.py</code></td></tr>
+<tr><td>The pressure equation</td><td><code>pressure.py</code></td></tr>
+<tr><td>Predict, solve, correct, repeat</td><td><code>solver.py</code></td></tr>
+<tr><td>Time-step limits and stopping rule</td><td><code>settings.py</code></td></tr>
+<tr><td>Vortex centre, centreline curves, streamlines</td><td><code>diagnostics.py</code></td></tr>
+</tbody>
+</table></div>
+<p>The <code>docs</code> folder also holds the full technical report and the numerical formulation.</p>
+</section>
+
+<section id="problems">
+<h2>If something goes wrong</h2>
+<dl class="terms">
+  <dt>“FluxCore is not running”</dt><dd>The black window was closed. Start FluxCore again, then reload the page.</dd>
+  <dt>Port 8000 is in use</dt><dd>Start it with <code>-m webapp --port 8010</code>.</dd>
+  <dt>“Step limit reached before steady”</dt><dd>Use fewer cells or a lower Reynolds number.</dd>
+  <dt>A run takes too long</dt><dd>Doubling the cells makes a run many times slower. Get the case right at 32 cells first.</dd>
+</dl>
+</section>
+
+<section id="sources">
+<h2>Sources</h2>
+<ul>
+  <li>U. Ghia, K. N. Ghia and C. T. Shin (1982). High-Re solutions for incompressible flow using the Navier–Stokes equations and a multigrid method. <cite>Journal of Computational Physics</cite>, 48(3), 387–411.</li>
+  <li>O. Botella and R. Peyret (1998). Benchmark spectral results on the lid-driven cavity flow. <cite>Computers &amp; Fluids</cite>, 27(4), 421–433.</li>
+  <li>E. Erturk, T. C. Corke and C. Gökçöl (2004). Numerical solutions of 2-D steady incompressible driven cavity flow at high Reynolds numbers. arXiv:cs/0411047.</li>
+  <li>NASA Glenn Research Center. Examining spatial (grid) convergence.</li>
+</ul>
+</section>
+</main>
+</div>
+<script src="docs.js"></script>
+</body>
+</html>

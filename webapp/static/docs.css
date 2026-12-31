@@ -1,0 +1,59 @@
+/* The manual: a narrow reading column beside a list of contents. */
+html { scroll-padding-top: 1.5rem; }
+.manual { display: grid; grid-template-columns: 15rem minmax(0, 46rem); gap: 4rem; max-width: 72rem; margin: 0 auto; padding: 2.5rem 1.5rem 5rem; }
+.contents { position: sticky; top: 1.5rem; align-self: start; max-height: calc(100vh - 3rem); overflow-y: auto; font-size: .95rem; }
+.contents p { font: 600 1.05rem var(--drafting); }
+.contents ul { list-style: none; margin: .25rem 0 1.25rem; padding: 0; }
+.contents a { display: block; padding: .28rem 0; color: var(--steel); text-decoration: none; }
+.contents a:hover { color: var(--water); text-decoration: underline; }
+.contents [aria-current] { color: var(--ink); font-weight: 600; }
+.manual main { font-size: 1.125rem; line-height: 1.6; }
+.manual main :is(p, li, dd) { max-width: 68ch; }
+.manual main a { text-underline-offset: .15em; text-decoration-thickness: 1px; }
+.manual h1 { font-size: clamp(2rem, 5vw, 2.9rem); font-weight: 600; line-height: 1.1; margin: 0 0 2.5rem; max-width: 18ch; text-wrap: balance; }
+.manual section { margin-bottom: 3.5rem; }
+.manual h2 { font-size: 1.7rem; line-height: 1.2; margin-bottom: .9rem; }
+.manual h3 { font: 600 1.15rem var(--drafting); margin: 1.5rem 0 .25rem; }
+.manual main p { margin-bottom: 1rem; }
+.manual .lead { font-size: 1.25rem; line-height: 1.5; }
+.manual main li { margin-bottom: .4rem; }
+.manual math { font-family: "Cambria Math", math; font-size: 1.35rem; margin: 1.25rem 0; max-width: 100%; overflow-x: auto; overflow-y: hidden; padding: .25rem 0; }
+.manual figure { margin: 1.5rem 0; }
+.manual figure img { display: block; width: 100%; height: auto; background: var(--sheet); }
+.manual figcaption { font: 1rem/1.5 Barlow, "Segoe UI", sans-serif; color: var(--steel); margin-top: .5rem; }
+.drawing svg { display: block; width: 100%; max-width: 35rem; }
+.drawing text { font-family: var(--drafting); }
+.steps { list-style: none; counter-reset: step; padding: 0; margin: 1.5rem 0; }
+.steps li { counter-increment: step; position: relative; padding: 0 0 1.25rem 3.5rem; margin: 0 !important; }
+.steps li::before { content: counter(step); position: absolute; left: 0; top: 0; width: 2.2rem; height: 2.2rem; border-radius: 50%; background: var(--water); color: #fff; font: 600 1.15rem/2.2rem var(--drafting); text-align: center; }
+.steps li:not(:last-child)::after { content: ""; position: absolute; left: 1.05rem; top: 2.5rem; bottom: .3rem; width: 2px; background: var(--line); }
+.steps h3 { margin: 0; line-height: 2.2rem; }
+.steps p { margin: 0; }
+.steps math { margin: .75rem 0 0; text-align: left; }
+.wide { overflow-x: auto; margin: 1.25rem 0; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th { font: 600 1rem var(--drafting); text-align: left; }
+th, td { padding: .6rem 1rem .6rem 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+thead th { border-bottom: 2px solid var(--steel); }
+code { font: .92em Consolas, "Cascadia Mono", monospace; }
+pre { background: var(--tank); color: var(--foam); padding: 1rem 1.25rem; border-radius: 4px; overflow-x: auto; line-height: 1.5; margin: 1rem 0; }
+.code { position: relative; }
+.code pre { padding-right: 6rem; }
+.code button { position: absolute; top: .5rem; right: .5rem; min-height: 2.2rem; background: var(--tank); color: var(--foam); border-color: #6b8b94; }
+@media (hover: hover) { .code button:enabled:hover { background: var(--tank-line); border-color: var(--foam); } }
+.terms dt { font-size: 1.1rem; font-weight: 600; color: var(--ink); margin-top: 1rem; }
+.terms dd { font: inherit; line-height: 1.6; }
+details { border-bottom: 1px solid var(--line); }
+summary { font: 600 1.1rem var(--drafting); padding: .8rem 0; cursor: pointer; }
+summary:hover { color: var(--water); }
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+@media (max-width: 60rem) {
+  .manual { grid-template-columns: minmax(0, 1fr); gap: 2rem; padding: 1.5rem 1rem 3rem; }
+  .contents { position: static; max-height: none; columns: 2 10rem; border-bottom: 1px solid var(--line); }
+  .contents ul { break-inside: avoid; }
+}
+@media (max-width: 40rem) {
+  .code { display: flex; flex-direction: column; }
+  .code pre { padding-right: 1rem; margin-bottom: .5rem; }
+  .code button { position: static; align-self: flex-end; margin-bottom: 1rem; }
+}
