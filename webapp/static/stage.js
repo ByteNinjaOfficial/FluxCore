@@ -110,7 +110,7 @@ const VIEWS = {
   },
   pressure: {
     caption: "Relative pressure, p / (ρU²). Values past the ends of the scale are capped.",
-    map: BLUE_RED, ends: [`−${PRESSURE_LIMIT}`, `+${PRESSURE_LIMIT}`],
+    pale: true, map: BLUE_RED, ends: [`−${PRESSURE_LIMIT}`, `+${PRESSURE_LIMIT}`],
     paint: (ctx, box, flow) => paintCells(ctx, box, flow, (j, i) => (flow.p[j][i] / PRESSURE_LIMIT + 1) / 2, BLUE_RED),
   },
   streamlines: {
@@ -138,9 +138,25 @@ function drawWalls(ctx, box, speeds, seconds) {
   ctx.setLineDash([]);
 }
 
+// A solid body: flow.outline holds its points, measured from flow.x0 and flow.y0.
+function drawBody(ctx, box, flow) {
+  if (!flow.outline) return;
+  ctx.beginPath();
+  for (const [x, y] of flow.outline) {
+    ctx.lineTo(box.x + (x - flow.x0) / flow.width * box.w, box.y + box.h - (y - flow.y0) / flow.height * box.h);
+  }
+  ctx.closePath();
+  ctx.fillStyle = "#e4f1f2";
+  ctx.fill();
+  ctx.strokeStyle = "#12303a";
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+}
+
 class Stage {
-  constructor(holder, field, tracers, onProbe) {
-    Object.assign(this, { holder, field, tracers, onProbe, flow: null, view: "speed", motion: true });
+  // views: the ways to paint a flow. The wall speeds may be null when there are no walls.
+  constructor(holder, field, tracers, onProbe, views = VIEWS) {
+    Object.assign(this, { holder, field, tracers, onProbe, views, flow: null, view: "speed", motion: true });
     this.speeds = { top: 0, bottom: 0, left: 0, right: 0 };
     this.particles = [];
     this.lastFrame = null;
@@ -178,19 +194,23 @@ class Stage {
 
   sideWidth() {
     const style = getComputedStyle(this.holder.parentElement);
-    return parseFloat(style.gridTemplateColumns) + parseFloat(style.columnGap);
+    return (parseFloat(style.gridTemplateColumns) || 0) + (parseFloat(style.columnGap) || 0);
   }
 
   paint() {
     if (!this.flow) return;
     const { ctx, box, flow } = this;
     ctx.clearRect(0, 0, ...this.outer);
-    VIEWS[this.view].paint(ctx, box, flow);
+    this.views[this.view].paint(ctx, box, flow);
     if (!this.motion) {
-      drawArrows(ctx, box, flow, this.view === "pressure" ? "#16262d" : "#ffffff");
-      drawWalls(ctx, box, this.speeds, 0);
+      drawArrows(ctx, box, flow, this.ink());
+      if (this.speeds) drawWalls(ctx, box, this.speeds, 0);
     }
+    drawBody(ctx, box, flow);
   }
+
+  // Dark marks on pale pictures, white marks on dark ones.
+  ink() { return this.views[this.view].pale ? "#16262d" : "#ffffff"; }
 
   // The still picture with its walls, for saving.
   picture() {
@@ -203,8 +223,9 @@ class Stage {
     ctx.drawImage(this.field, 0, 0);
     const ratio = copy.width / this.outer[0];
     ctx.scale(ratio, ratio);
-    drawWalls(ctx, this.box, this.speeds, 0);
-    if (this.motion && this.view !== "streamlines") drawArrows(ctx, this.box, this.flow, this.view === "pressure" ? "#16262d" : "#ffffff");
+    if (this.speeds) drawWalls(ctx, this.box, this.speeds, 0);
+    if (this.motion && this.view !== "streamlines") drawArrows(ctx, this.box, this.flow, this.ink());
+    drawBody(ctx, this.box, this.flow);
     return copy.toDataURL();
   }
 
@@ -234,7 +255,7 @@ class Stage {
     ctx.fillRect(box.x, box.y, box.w, box.h);
     ctx.globalCompositeOperation = "source-over";
     const X = x => box.x + x / flow.width * box.w, Y = y => box.y + box.h - y / flow.height * box.h;
-    ctx.strokeStyle = this.view === "pressure" ? "rgba(22, 38, 45, 0.75)" : "rgba(255, 255, 255, 0.85)";
+    ctx.strokeStyle = this.views[this.view].pale ? "rgba(22, 38, 45, 0.75)" : "rgba(255, 255, 255, 0.85)";
     ctx.lineWidth = 1.4;
     ctx.beginPath();
     this.particles.forEach((p, k) => {
@@ -259,7 +280,8 @@ class Stage {
     ctx.clearRect(0, h - b, w, b);
     ctx.clearRect(0, 0, b, h);
     ctx.clearRect(w - b, 0, b, h);
-    drawWalls(ctx, this.box, this.speeds, seconds);
+    if (this.speeds) drawWalls(ctx, this.box, this.speeds, seconds);
+    drawBody(ctx, this.box, this.flow);
   }
 
   probe(event) {
@@ -277,8 +299,8 @@ function flowAtRest({ width, height }) {
   return { nx: 2, ny: 2, width, height, u: zeros(2, 2), v: zeros(2, 2), p: zeros(2, 2), psi: zeros(3, 3) };
 }
 
-function drawScale(canvas, view) {
-  const { map, ends } = VIEWS[view];
+function drawScale(canvas, view, views = VIEWS) {
+  const { map, ends } = views[view];
   canvas.hidden = !map;
   if (!map) return;
   const w = 224, ctx = sizeCanvas(canvas, w, 35);

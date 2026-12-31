@@ -9,6 +9,7 @@ const CASES = {
   together: { name: "Walls moving together", values: { bottom: 1 } },
   tall: { name: "Tall box", values: { height: 2 } },
   spin: { name: "Four walls spinning", values: { bottom: -1, left: 1, right: -1 } },
+  fast: { name: "Fast flow, Re 3200", values: { reynolds: 3200, cells: 64 } },
   coarse: { name: "Grid too coarse, Re 1000", values: { reynolds: 1000, cells: 16 } },
 };
 const STATUS = {
@@ -21,13 +22,16 @@ const TEAL = "#0a666e", PIN = "#7b8d94", OWN = "#7a3b9a", SUSPECT = "#b4541a", I
 const WALLS = ["top", "bottom", "left", "right"];
 const $ = id => document.getElementById(id);
 const form = $("case-form");
+const followReynolds = linkReynolds($("reynolds"), $("reynolds-slider"));
+const markPreset = linkPresets($("cells"));
+const units = new RealUnits($("real"), $("reynolds"), { speed: "Wall speed at slider 1.0", length: "Length of 1 unit" }, () => describeUnits());
 let report = null, pinned = null;
 const ownData = { u: null, v: null };
 
 const signed = (value, digits) => (Math.abs(value) < 0.5 * 10 ** -digits ? 0 : value).toFixed(digits).replace("-", "−");
 const stage = new Stage($("box"), $("field"), $("tracers"), at => {
   $("probe").textContent = at
-    ? `x ${at.x.toFixed(2)}, y ${at.y.toFixed(2)}: speed ${Math.hypot(at.u, at.v).toFixed(3)}, u ${signed(at.u, 3)}, v ${signed(at.v, 3)}, pressure ${signed(at.p, 3)}`
+    ? `x ${at.x.toFixed(2)}, y ${at.y.toFixed(2)}: speed ${Math.hypot(at.u, at.v).toFixed(3)}, u ${signed(at.u, 3)}, v ${signed(at.v, 3)}, pressure ${signed(at.p, 3)}${realProbe(at)}`
     : "Point at the flow to read its values.";
 });
 
@@ -44,6 +48,9 @@ const replay = new Replay({ button: $("replay"), slider: $("moment"), output: $(
 const readCase = () => Object.fromEntries([...new FormData(form)].map(([name, value]) => [name, value === "" ? null : Number(value)]));
 
 function updateForm() {
+  followReynolds();
+  markPreset();
+  units.follow();
   for (const wall of WALLS) {
     const input = $(wall), value = Number(input.value);
     input.nextElementSibling.textContent = value ? signed(value, 1) : "still";
@@ -111,11 +118,23 @@ function drawCharts() {
 }
 
 function benchmarkText(status, flow) {
-  if (!flow.benchmark) return "No published data for this case. It exists for the standard cavity at Re 100, 400 and 1000.";
+  if (!flow.benchmark) return "No published data for this case. It exists for the standard cavity at Re 100, 400, 1000, 3200 and 5000.";
   if (status !== "converged") return "The published points are for steady flow. Watch the curves move towards them.";
   const percent = c => (100 * flow.benchmark.errors[c].max).toFixed(1);
-  const note = flow.benchmark.v.suspect.includes(true) ? " One suspected misprint is left out." : "";
+  const note = ["u", "v"].some(c => flow.benchmark[c].suspect.includes(true)) ? " One suspected misprint is left out." : "";
   return `Within ${percent("u")}% of the wall speed for u and ${percent("v")}% for v, compared with Ghia et al. (1982).${note}`;
+}
+
+// The same point in real units, for the flow that was solved.
+function realProbe(at) {
+  const scales = report && units.scales(report.case.reynolds);
+  return scales ? ` (${withUnit(Math.hypot(at.u, at.v) * scales.speed, "m/s")}, ${withUnit(at.p * scales.pressure, "Pa")})` : "";
+}
+
+function describeUnits() {
+  const scales = report && report.flow && units.scales(report.case.reynolds);
+  $("r-speed").textContent = scales ? withUnit(scales.speed, "m/s") : "–";
+  $("r-time").textContent = scales ? withUnit(report.time * scales.time, "s") : "–";
 }
 
 function describe() {
@@ -124,11 +143,13 @@ function describe() {
   $("case-name").textContent = `${caseLabel(solved)}, box ${solved.width} × ${solved.height}`;
   $("run").textContent = status === "running" ? "Restart" : "Run";
   $("stop").disabled = status !== "running";
+  $("warnings").replaceChildren(...(report.warnings || []).map(text => Object.assign(document.createElement("li"), { textContent: text })));
   if (!flow) return;
   const done = status === "converged" ? 100 : Math.min(99, Math.max(0, 100 * Math.log10(report.change) / STEADY_EXPONENT));
   $("settling").firstElementChild.style.width = `${done}%`;
   $("settling").setAttribute("aria-valuenow", Math.round(done));
   $("n-time").textContent = report.time.toFixed(1);
+  describeUnits();
   $("n-step").textContent = report.step.toLocaleString("en");
   const power = document.createElement("sup");
   power.textContent = report.divergence ? minus(Math.round(Math.log10(report.divergence))) : "";
@@ -272,6 +293,7 @@ document.fonts.addEventListener("loadingdone", () => { drawScale($("scale-bar"),
 
 async function begin() {
   updateForm();
+  $("run").disabled = false; // off in the page until this script can handle it
   stage.show(flowAtRest(STANDARD), { ...STANDARD, top: 0 });
   chooseView("speed");
   setMotion(!window.matchMedia("(prefers-reduced-motion: reduce)").matches);

@@ -24,7 +24,8 @@ def main():
     except KeyboardInterrupt:
         pass
     finally:
-        server.simulation.stop()
+        for simulation, _ in server.simulators.values():
+            simulation.stop()
         server.server_close()
 
 

@@ -12,7 +12,8 @@
 <header class="bar">
   <a class="brand" href="/">FluxCore</a>
   <nav aria-label="Main">
-    <a href="/">Simulator</a>
+    <a href="/">Cavity</a>
+    <a href="/tunnel">Wind tunnel</a>
     <a href="/docs" aria-current="page">Docs</a>
   </nav>
 </header>
@@ -33,6 +34,7 @@
     <li><a href="#reading">Reading the results</a></li>
     <li><a href="#units">Real sizes and speeds</a></li>
     <li><a href="#own-case">Your own case in Python</a></li>
+    <li><a href="#tunnel">The wind tunnel</a></li>
   </ul>
   <p>Trust it</p>
   <ul>
@@ -170,8 +172,10 @@
 
 <section id="units">
 <h2>Real sizes and speeds</h2>
-<p>FluxCore works without units. For a real case, choose L and U, then calculate Re = UL/ν.</p>
-<p>For example, take a 1 cm box of oil with ν = 10⁻⁴ m²/s and a lid moving at 1 m/s. Then Re = 1 × 0.01 / 10⁻⁴ = 100. To convert the results back, multiply lengths by L, velocities by U, times by L/U and pressures by ρU².</p>
+<p>The solver works with ratios: the reference speed and length are both 1. The shape of the flow depends only on the Reynolds number, Re = UL/ν, so one run stands for every speed, size and fluid with the same Re.</p>
+<p>Both tabs do the conversion for you. Under <strong>Real speed and size</strong>, type the speed in m/s, the length in mm and the fluid. The page works out Re, and shows the speed, time, forces and shedding frequency of the finished run in real units. If you change Re instead, the page keeps the size and fluid and works out the speed.</p>
+<p>Real speeds reach the limit of Re = 10,000 quickly. In air, a 10 mm body reaches it at about 15 m/s, and a 1 m body at only 0.15 m/s.</p>
+<p>To do it by hand, take a 1 cm box of oil with ν = 10⁻⁴ m²/s and a lid moving at 1 m/s. Then Re = 1 × 0.01 / 10⁻⁴ = 100. To convert the results back, multiply lengths by L, velocities by U, times by L/U and pressures by ρU².</p>
 </section>
 
 <section id="own-case">
@@ -191,6 +195,51 @@ print("Main vortex:", primary_vortex(result.state.u, grid))</code></pre>
 <p>Save it in the <code>cases</code> folder as <code>my_case.py</code>, then run this from the project folder:</p>
 <pre><code>.\.venv\Scripts\python.exe -m cases.my_case</code></pre>
 <p>The file <code>docs/user_guide.md</code> has a longer version that also draws pictures, and explains channel flow.</p>
+</section>
+
+<section id="tunnel">
+<h2>The wind tunnel</h2>
+<p>The <a href="/tunnel">Wind tunnel</a> tab puts a body in an open stream. Air enters on the left at speed 1 and leaves on the right. Choose a cylinder, square, ellipse or NACA aerofoil, draw your own outline, or load a file of x, y points. The solver returns the flow, the drag and the lift.</p>
+<h3>How a body fits on a square grid</h3>
+<p>The grid does not bend around the body. Instead, points are placed along its surface, a little more than one cell apart. In every time step, each point reads the fluid velocity around it and pushes back just enough to stop the fluid. This is the immersed boundary method. By Newton's third law, all the pushes added together, with the sign reversed, are the drag and lift on the body.</p>
+<p>The cells are small and equal around the body, then grow towards the tunnel walls, which are 30 body lengths away. In a smaller tunnel, with the walls 12 lengths away and the inlet and outlet closer too, the drag of the cylinder at Re = 40 came out about 3% higher.</p>
+<h3>Reading the numbers</h3>
+<dl class="terms">
+<dt>Drag and lift coefficient</dt><dd>Force divided by ½ρU²L, for one unit of width. L is the diameter, the chord, or the longest side of your own shape. The averages use the last 40% of the run.</dd>
+<dt>Lift swing</dt><dd>How far the lift moves above and below its middle value as vortices leave the body.</dd>
+<dt>Strouhal number</dt><dd>How often a pair of vortices leaves: frequency × L / U. It needs several full cycles, so it may say “none” in a short run.</dd>
+</dl>
+<h3>Cases to try</h3>
+<ul>
+  <li><a href="/tunnel?case=cylinder">Vortex street</a>: a cylinder at Re = 100 sheds vortices from alternate sides. Use the Vortices view, then Replay.</li>
+  <li><a href="/tunnel?case=steady">Slow flow, Re 40</a>: the same cylinder with a steady wake.</li>
+  <li><a href="/tunnel?case=square">Square block</a>: sharp corners fix where the flow leaves the surface.</li>
+  <li><a href="/tunnel?case=aerofoil">Aerofoil at 5°</a>: in the pressure view, blue above and red below make the lift.</li>
+  <li><a href="/tunnel?case=stall">Stalled aerofoil, 25°</a>: the flow leaves the upper surface.</li>
+</ul>
+<h3>Loading your own shape</h3>
+<p>The file needs two columns, x and y, in order around the edge, as in the common <code>.dat</code> aerofoil files that run from the trailing edge, over the top, and back underneath. A title row is skipped. The outline must be one closed loop that does not cross itself, so separate bodies, holes and CAD files such as STL or STEP do not work. Files that list the upper and lower surfaces as two separate blocks must be joined into one loop first. The shape is scaled so that its longest side is 1.</p>
+<h3>How well it matches published results</h3>
+<div class="wide"><table id="tunnel-table">
+<thead><tr><th scope="col">Case</th><th scope="col">Quantity</th><th scope="col">FluxCore</th><th scope="col">Published</th></tr></thead>
+<tbody>
+<tr><td>Cylinder, Re 20, 24 cells</td><td>Drag</td><td>2.108</td><td>2.05 to 2.23</td></tr>
+<tr><td>Cylinder, Re 40, 32 cells</td><td>Drag</td><td>1.564</td><td>1.52 to 1.66</td></tr>
+<tr><td>Cylinder, Re 100, 32 cells</td><td>Drag</td><td>1.366</td><td>1.35</td></tr>
+<tr><td>Cylinder, Re 100, 32 cells</td><td>Lift swing</td><td>0.336</td><td>0.339</td></tr>
+<tr><td>Cylinder, Re 100, 32 cells</td><td>Strouhal</td><td>0.164</td><td>0.164</td></tr>
+<tr><td>NACA 0012, 0°, Re 1000, 64 cells</td><td>Drag</td><td>0.123</td><td>0.119</td></tr>
+<tr><td>NACA 0012, 0°, Re 2000, 64 cells</td><td>Drag</td><td>0.087</td><td>0.084</td></tr>
+<tr><td>NACA 0012, 0°, Re 5000, 64 cells</td><td>Drag</td><td>0.059</td><td>0.052 to 0.054</td></tr>
+<tr><td>NACA 0012, 0°, Re 10000, 96 cells</td><td>Drag</td><td>0.041</td><td>0.037 to 0.04</td></tr>
+<tr><td>NACA 0012, 10°, Re 1000, 64 cells</td><td>Drag</td><td>0.164</td><td>0.165 to 0.1694</td></tr>
+<tr><td>NACA 0012, 10°, Re 1000, 64 cells</td><td>Lift</td><td>0.464</td><td>0.4152 to 0.4367</td></tr>
+<tr><td>NACA 0012, 10°, Re 1000, 64 cells</td><td>Strouhal</td><td>0.840</td><td>0.861 to 0.875</td></tr>
+</tbody>
+</table></div>
+<p>The cylinder agrees well. For the level aerofoil the drag is a little high, and finer grids bring it closer: at Re = 10,000 it falls from 0.047 with 64 cells to 0.041 with 96. Above Re = 1000, only this level aerofoil has been checked.</p>
+<p>The aerofoil at 10° is the weakest result. That angle is close to where its wake starts to swing, and the spread-out surface forces delay the swing. With 48 cells or fewer it hardly shows, and even with 64 cells the lift is about 6% above the highest published value. Treat aerofoil lift near stall as a guide, not a measurement. Your own shapes have no published values, so run them on two grids and compare the forces.</p>
+<p>The file <code>docs/wind_tunnel_results.md</code> lists every run and source.</p>
 </section>
 
 <section id="checks">
@@ -218,22 +267,26 @@ print("Main vortex:", primary_vortex(result.state.u, grid))</code></pre>
 <tr><td>100</td><td>0.0049</td><td>0.0091</td></tr>
 <tr><td>400</td><td>0.0020</td><td>0.0051</td></tr>
 <tr><td>1000</td><td>0.0030</td><td>0.0124</td></tr>
+<tr><td>3200</td><td>0.0196</td><td>0.0225</td></tr>
+<tr><td>5000</td><td>0.0304</td><td>0.0265</td></tr>
 </tbody>
 </table></div>
-<p>The Re = 400 row leaves out one published value, v at x = 0.9063, which does not fit its neighbours and is probably a misprint. With it included, the largest difference in v is 0.1495.</p>
+<p>The Re = 400 row leaves out one published value, v at x = 0.9063, which does not fit its neighbours and is probably a misprint. With it included, the largest difference in v is 0.1495. The Re = 3200 row leaves out u at y = 0.4531 for the same reason. With it, the largest difference in u is 0.7876.</p>
+<p>High Reynolds numbers need the fine grid. With 64 cells, the largest difference is 0.066 at Re = 3200 and 0.112 at Re = 5000. The 128-cell runs took 16 and 24 minutes on a busy laptop.</p>
 <figure>
   <img src="/figures/centreline_profiles.png" width="1690" height="1092" loading="lazy" alt="Velocity profiles along both centrelines for three Reynolds numbers and three grids, with the published points. The finest grid passes through nearly all of them.">
   <figcaption>Three grids against the published points. The coarse grid falls short at higher Reynolds numbers.</figcaption>
 </figure>
-<p>The estimated error from the grid itself is at most 0.2% at Re = 100, 0.9% at Re = 400, and about 2 to 3% at Re = 1000. Re = 1000 is the least accurate because its wall layers are thin and few cells fit across them.</p>
+<p>The estimated error from the grid itself is at most 0.2% at Re = 100, 0.9% at Re = 400, and about 2 to 3% at Re = 1000. It was not estimated above that. Accuracy falls as Re rises because the wall layers are thin and few cells fit across them.</p>
 </section>
 
 <section id="limits">
 <h2>Limits</h2>
 <ul>
   <li>Two-dimensional, laminar, incompressible flow only.</li>
-  <li>Rectangular boxes and straight channels. No aerofoils or curved shapes.</li>
-  <li>No turbulence model. The simulator stops at Re = 1000, the highest value checked.</li>
+  <li>The wind tunnel shows a slice of a body, with no wingtips. Real aircraft wings fly at Reynolds numbers in the millions, far outside its range.</li>
+  <li>The wind tunnel spreads each surface force over about three cells. Thin or sharp parts need a fine grid, and the page warns when a body is too thin for it.</li>
+  <li>No turbulence model. Both tabs accept Re from 10 to 10,000, but high values need many cells, and real flows there may be unsteady, three-dimensional or turbulent. The page warns about this.</li>
   <li>The benchmark is another calculation, not an experiment.</li>
   <li>The benchmark values were copied from typed tables and still need checking against the original paper.</li>
 </ul>
@@ -264,6 +317,11 @@ print("Main vortex:", primary_vortex(result.state.u, grid))</code></pre>
 <tr><td>Predict, solve, correct, repeat</td><td><code>solver.py</code></td></tr>
 <tr><td>Time-step limits and stopping rule</td><td><code>settings.py</code></td></tr>
 <tr><td>Vortex centre, centreline curves, streamlines</td><td><code>diagnostics.py</code></td></tr>
+<tr><td>Wind tunnel: cells that grow away from the body</td><td><code>tunnel_grid.py</code></td></tr>
+<tr><td>Wind tunnel: body outlines and NACA aerofoils</td><td><code>shapes.py</code></td></tr>
+<tr><td>Wind tunnel: surface points, drag and lift</td><td><code>immersed_body.py</code></td></tr>
+<tr><td>Wind tunnel: one time step</td><td><code>tunnel.py</code></td></tr>
+<tr><td>Wind tunnel: averages, shedding and spin</td><td><code>tunnel_diagnostics.py</code></td></tr>
 </tbody>
 </table></div>
 <p>The <code>docs</code> folder also holds the full technical report and the numerical formulation.</p>
@@ -285,6 +343,9 @@ print("Main vortex:", primary_vortex(result.state.u, grid))</code></pre>
   <li>U. Ghia, K. N. Ghia and C. T. Shin (1982). High-Re solutions for incompressible flow using the Navier–Stokes equations and a multigrid method. <cite>Journal of Computational Physics</cite>, 48(3), 387–411.</li>
   <li>O. Botella and R. Peyret (1998). Benchmark spectral results on the lid-driven cavity flow. <cite>Computers &amp; Fluids</cite>, 27(4), 421–433.</li>
   <li>E. Erturk, T. C. Corke and C. Gökçöl (2004). Numerical solutions of 2-D steady incompressible driven cavity flow at high Reynolds numbers. arXiv:cs/0411047.</li>
+  <li>M. Uhlmann (2005). An immersed boundary method with direct forcing for the simulation of particulate flows. <cite>Journal of Computational Physics</cite>, 209(2), 448–476.</li>
+  <li>A. M. Roma, C. S. Peskin and M. J. Berger (1999). An adaptive version of the immersed boundary method. <cite>Journal of Computational Physics</cite>, 153(2), 509–534.</li>
+  <li>Published wind-tunnel values were gathered from tables in arXiv:1812.06840, arXiv:2006.10487 and arXiv:2507.23564.</li>
   <li>NASA Glenn Research Center. Examining spatial (grid) convergence.</li>
 </ul>
 </section>

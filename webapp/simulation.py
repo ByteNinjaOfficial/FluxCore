@@ -1,7 +1,6 @@
 """Run one cavity case at a time in the background for the web page."""
-import threading
 import time
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 
 import numpy as np
 
@@ -10,17 +9,24 @@ from fluxcore import CavityWalls, Grid2D, ProjectionSolver, SolverSettings
 from fluxcore.diagnostics import (cell_centre_velocity, horizontal_centreline_v,
                                   primary_vortex, stream_function,
                                   vertical_centreline_u)
+from fluxcore.settings import faster_scheme
+
+from .runner import Runner
+from .sampling import even_grid, read_at
 
 # (lowest, highest) value accepted for each number typed on the page.
-LIMITS = {"reynolds": (10, 1000), "cells": (16, 128), "width": (0.5, 2), "height": (0.5, 2),
+LIMITS = {"reynolds": (10, 10_000), "cells": (8, 256), "width": (0.5, 2), "height": (0.5, 2),
           "top": (-1, 1), "bottom": (-1, 1), "left": (-1, 1), "right": (-1, 1)}
 NAMES = {"reynolds": "Reynolds number", "cells": "Cells per unit length", "width": "Box width",
          "height": "Box height", "top": "Top wall speed", "bottom": "Bottom wall speed",
          "left": "Left wall speed", "right": "Right wall speed"}
-MAX_CELLS = 128 * 128
+MAX_CELLS = 256 * 256
+MAX_STEPS = 500_000
+LAYER_CELLS = 1.5  # cells wanted across the estimated wall-layer scale, 1 / sqrt(Re)
+UNSTEADY_REYNOLDS = 8000  # about where the standard cavity stops settling
 SECONDS_BETWEEN_SNAPSHOTS = 0.4
 MOST_FRAMES = 60  # frames kept for the replay
-FINEST_FRAME = 32  # frames are averaged down while they stay at least this fine
+FRAME_CELLS = 40  # most cells along the longer side of a replay frame
 
 
 @dataclass(frozen=True)
@@ -67,6 +73,17 @@ class CavityCase:
     def walls(self):
         return CavityWalls(top=self.top, bottom=self.bottom, left=self.left, right=self.right)
 
+    def warnings(self):
+        """Return plain-language notes about what limits this case."""
+        notes = []
+        if self.cells / np.sqrt(self.reynolds) < LAYER_CELLS:
+            notes.append("The grid is coarse for this Reynolds number, so the vortex will be "
+                         "too weak. Use more cells.")
+        if self.reynolds > UNSTEADY_REYNOLDS:
+            notes.append("Near Re 8000 and above, the real cavity flow keeps swinging and "
+                         "never settles. A steady result here comes from the coarse grid.")
+        return notes
+
     def has_benchmark(self):
         """True for the standard cavity at a Reynolds number in the Ghia data."""
         return (self.reynolds in COLUMNS and self.width == self.height == 1
@@ -106,24 +123,27 @@ def describe_flow(case, state, grid, walls):
             "vortex": vortex, "benchmark": _benchmark(case, state, grid, walls)}
 
 
-def _frame_factor(grid):
-    """Return how many cells to average in each direction for a replay frame."""
-    factor = 1
-    while (grid.nx % (2 * factor) == 0 and grid.ny % (2 * factor) == 0
-           and max(grid.nx, grid.ny) // (2 * factor) >= FINEST_FRAME):
-        factor *= 2
-    return factor
+class FrameMaker:
+    """Makes small replay frames of a flow, on any grid."""
 
+    def __init__(self, grid):
+        self._grid = grid
+        shrink = min(1, FRAME_CELLS / max(grid.nx, grid.ny))
+        self.nx, self.ny = max(2, round(grid.nx * shrink)), max(2, round(grid.ny * shrink))
+        self._x_edges, self._x = even_grid(0, grid.lx, self.nx)
+        self._y_edges, self._y = even_grid(0, grid.ly, self.ny)
 
-def _frame(state, grid, factor):
-    """Return one coarse replay frame."""
-    def average(values):
-        blocks = values.reshape(grid.ny // factor, factor, grid.nx // factor, factor)
-        return _rounded(blocks.mean(axis=(1, 3)), 4)
+    def frame(self, state):
+        grid = self._grid
 
-    u, v = cell_centre_velocity(state.u, state.v)
-    return {"time": state.time, "u": average(u), "v": average(v), "p": average(state.p),
-            "psi": _rounded(stream_function(state.u, grid)[::factor, ::factor], 6)}
+        def small(values):
+            return _rounded(read_at(values, grid.x_centers, grid.y_centers, self._x, self._y), 4)
+
+        u, v = cell_centre_velocity(state.u, state.v)
+        psi = read_at(stream_function(state.u, grid), grid.x_faces, grid.y_faces,
+                      self._x_edges, self._y_edges)
+        return {"time": state.time, "u": small(u), "v": small(v), "p": small(state.p),
+                "psi": _rounded(psi, 6)}
 
 
 class Recorder:
@@ -131,19 +151,16 @@ class Recorder:
 
     def __init__(self, solver):
         self._grid = solver.grid
-        self._factor = _frame_factor(self._grid)
-        self._frames = [self._take(solver.initial_state())]
+        self._maker = FrameMaker(self._grid)
+        self._frames = [self._maker.frame(solver.initial_state())]
         self._every, self._seen = 1, 0
-
-    def _take(self, state):
-        return _frame(state, self._grid, self._factor)
 
     def add(self, state):
         """Keep this moment if it falls on the current spacing."""
         self._seen += 1
         if self._seen % self._every:
             return
-        self._frames.append(self._take(state))
+        self._frames.append(self._maker.frame(state))
         if len(self._frames) > MOST_FRAMES:
             self._frames = self._frames[::2]
             self._every *= 2
@@ -152,58 +169,15 @@ class Recorder:
         """Return everything the replay needs, ending with this state."""
         frames = self._frames
         if frames[-1]["time"] < state.time:
-            frames = [*frames, self._take(state)]
-        return {"nx": self._grid.nx // self._factor, "ny": self._grid.ny // self._factor,
+            frames = [*frames, self._maker.frame(state)]
+        return {"nx": self._maker.nx, "ny": self._maker.ny,
                 "width": self._grid.lx, "height": self._grid.ly, "frames": frames}
 
 
-class Simulation:
-    """Holds the current run. Safe to use from several request threads."""
+class Simulation(Runner):
+    """Runs cavity cases."""
 
-    def __init__(self):
-        self._lock = threading.Lock()  # guards the report
-        self._control = threading.RLock()  # one start or stop at a time
-        self._stop = threading.Event()
-        self._thread = None
-        self._report = {"version": 0, "status": "idle"}
-        self._recording = None
-
-    def start(self, case: CavityCase):
-        """Stop any current run and start this one."""
-        with self._control:
-            self.stop()
-            self._stop = threading.Event()
-            with self._lock:
-                self._report = {"version": self._report["version"] + 1, "status": "running",
-                                "case": asdict(case), "history": []}
-                self._recording = None
-            self._thread = threading.Thread(target=self._work, args=(case, self._stop),
-                                            daemon=True)
-            self._thread.start()
-
-    def stop(self):
-        """Ask the current run to stop, and wait for it."""
-        with self._control:
-            self._stop.set()
-            if self._thread is not None:
-                self._thread.join()
-
-    def report(self):
-        """Return the latest snapshot. "version" rises with every change."""
-        with self._lock:
-            return dict(self._report)
-
-    def recording(self):
-        """Return the replay of the last finished run, or None."""
-        with self._lock:
-            return self._recording
-
-    def _publish(self, **changes):
-        with self._lock:
-            self._report = {**self._report, **changes,
-                            "version": self._report["version"] + 1}
-
-    def _work(self, case, stop):
+    def _solve(self, case, stop):
         grid, walls = case.grid(), case.walls()
         history, last = [], 0.0
 
@@ -222,17 +196,13 @@ class Simulation:
                 last = time.monotonic()
             return stop.is_set()
 
-        try:
-            solver = ProjectionSolver(grid, walls, SolverSettings(reynolds=case.reynolds))
-            self._publish(time_step=solver.time_step)
-            recorder = Recorder(solver)
-            result = solver.run(on_check=on_check)
-            if result.status != "unstable" and len(result.history):
-                snapshot(result.state, result.history[-1])
-                recording = recorder.recording(result.state)
-                with self._lock:
-                    self._recording = recording
-            self._publish(status=result.status)
-        except Exception as error:
-            self._publish(status="failed", message=str(error))
-            raise
+        solver = ProjectionSolver(grid, walls, SolverSettings(
+            reynolds=case.reynolds, max_steps=MAX_STEPS,
+            scheme=faster_scheme(grid, case.reynolds)))
+        self._publish(time_step=solver.time_step, warnings=case.warnings())
+        recorder = Recorder(solver)
+        result = solver.run(on_check=on_check)
+        if result.status != "unstable" and len(result.history):
+            snapshot(result.state, result.history[-1])
+            self._keep_recording(recorder.recording(result.state))
+        return result.status
