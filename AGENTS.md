@@ -54,6 +54,7 @@ FluxCore/
 │   ├── storage.py               Saving and loading runs
 │   ├── tunnel_grid.py           Stretched grid around a body
 │   ├── shapes.py                Body outlines, including NACA aerofoils
+│   ├── cad_import.py            Outlines from STEP and IGES files
 │   ├── immersed_body.py         Holds a body still, gives drag and lift
 │   ├── tunnel.py                Wind tunnel time step
 │   └── tunnel_diagnostics.py    Averages, shedding frequency, vorticity
@@ -75,7 +76,7 @@ FluxCore/
 
 ## Code rules
 
-- Python 3.11 or 3.12. Use NumPy, SciPy and Matplotlib; ask before adding another dependency.
+- Python 3.11 or 3.12. Use NumPy, SciPy and Matplotlib, and OpenCascade only to read CAD files; ask before adding another dependency.
 - Use NumPy array operations instead of cell-by-cell loops in the solver.
 - Factorise the pressure matrix once and reuse it while the grid and boundary conditions stay the same.
 - Give each public function a short docstring stating its array shapes and units.

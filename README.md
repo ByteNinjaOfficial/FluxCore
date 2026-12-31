@@ -15,7 +15,7 @@ Version 2.0.0. FluxCore solves the lid-driven cavity, checked against published 
 - Two-dimensional, incompressible, laminar flow
 - Newtonian fluid with constant density and viscosity
 - Closed boxes and channels on uniform grids
-- Open flow past any closed 2D outline, at Reynolds numbers from 10 to 1000
+- Open flow past any closed 2D outline, at Reynolds numbers from 10 to 10,000
 
 Turbulence and three-dimensional flow are outside the current scope. Full-size aircraft wings fly at Reynolds numbers in the millions, so they are outside it too.
 
@@ -31,7 +31,7 @@ Pressure around a stalled NACA 0012 aerofoil at 25° and Re = 500, in the wind t
 
 ## Setup from the command line
 
-FluxCore needs Python 3.11 or 3.12. It uses NumPy, SciPy and Matplotlib. Run these commands from the project folder in Windows PowerShell:
+FluxCore needs Python 3.11 or 3.12. It uses NumPy, SciPy and Matplotlib, and OpenCascade to read CAD files. Run these commands from the project folder in Windows PowerShell:
 
 ```powershell
 py -m venv .venv
@@ -112,6 +112,7 @@ FluxCore/
 │   ├── storage.py               Saving and loading runs
 │   ├── tunnel_grid.py           Stretched grid around a body
 │   ├── shapes.py                Body outlines, including NACA aerofoils
+│   ├── cad_import.py            Outlines from STEP and IGES files
 │   ├── immersed_body.py         Holds a body still, gives drag and lift
 │   ├── tunnel.py                Wind tunnel time step
 │   └── tunnel_diagnostics.py    Averages, shedding frequency, vorticity
