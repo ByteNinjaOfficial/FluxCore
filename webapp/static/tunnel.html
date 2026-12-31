@@ -75,11 +75,19 @@
         <input id="naca" name="naca" type="text" inputmode="numeric" maxlength="4" value="0012" autocomplete="off">
       </div>
       <div id="custom-part" hidden>
-        <p class="help" id="pad-help">Draw one closed outline, or load a file of x, y points in order around the edge.</p>
+        <p class="help" id="pad-help">Load a STEP or IGES file, load x, y points, or draw one closed outline here.</p>
         <canvas id="pad" role="img" aria-label="Drawing area for your shape" aria-describedby="pad-help"></canvas>
-        <button type="button" id="pad-clear">Clear</button>
         <label class="button" for="outline-file">Load file</label>
-        <input class="visually-hidden" type="file" id="outline-file" accept=".csv,.txt,.dat">
+        <input class="visually-hidden" type="file" id="outline-file" accept=".stp,.step,.igs,.iges,.csv,.txt,.dat">
+        <button type="button" id="pad-clear">Clear</button>
+        <button type="button" id="pad-turn">Turn 90°</button>
+        <button type="button" id="pad-mirror">Flip</button>
+        <div id="cut-part" hidden>
+          <label for="cut-axis">Cut the model across</label>
+          <select id="cut-axis"><option value="x">X axis</option><option value="y">Y axis</option><option value="z">Z axis</option></select>
+          <label for="cut-position">Where to cut <output id="cut-value" for="cut-position"></output></label>
+          <input id="cut-position" type="range" min="0" max="100" step="1" value="50">
+        </div>
         <p class="help" id="outline-message" role="status"></p>
       </div>
       <label for="angle">Angle of attack <output id="angle-value" for="angle">0°</output></label>
@@ -88,6 +96,8 @@
     </fieldset>
     <fieldset>
       <legend>Real speed and size</legend>
+      <label for="real-speed">Oncoming speed (m/s)</label>
+      <input id="real-speed" type="number" min="0" step="any">
       <div id="real"></div>
     </fieldset>
     <fieldset>
@@ -153,6 +163,8 @@
 <script src="inputs.js"></script>
 <script src="units.js"></script>
 <script src="shapes.js"></script>
+<script src="cad.js"></script>
 <script src="tunnel.js"></script>
+<script src="tips.js"></script>
 </body>
 </html>

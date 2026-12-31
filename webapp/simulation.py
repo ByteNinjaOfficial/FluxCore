@@ -17,8 +17,8 @@ from .sampling import even_grid, read_at
 # (lowest, highest) value accepted for each number typed on the page.
 LIMITS = {"reynolds": (10, 10_000), "cells": (8, 256), "width": (0.5, 2), "height": (0.5, 2),
           "top": (-1, 1), "bottom": (-1, 1), "left": (-1, 1), "right": (-1, 1)}
-NAMES = {"reynolds": "Reynolds number", "cells": "Cells per unit length", "width": "Box width",
-         "height": "Box height", "top": "Top wall speed", "bottom": "Bottom wall speed",
+NAMES = {"reynolds": "Reynolds number", "cells": "Cells across the width", "width": "Box width",
+         "height": "Box height divided by its width", "top": "Top wall speed", "bottom": "Bottom wall speed",
          "left": "Left wall speed", "right": "Right wall speed"}
 MAX_CELLS = 256 * 256
 MAX_STEPS = 500_000
@@ -60,7 +60,7 @@ class CavityCase:
             raise ValueError(f"{NAMES['cells']} must be a whole number.")
         case = cls(**values)
         if not any((case.top, case.bottom, case.left, case.right)):
-            raise ValueError("Every wall is still. Give at least one wall a speed.")
+            raise ValueError("Every wall is stationary. Set at least one to moving.")
         if case.grid().nx * case.grid().ny > MAX_CELLS:
             raise ValueError(f"This grid has more than {MAX_CELLS} cells. "
                              "Use fewer cells or a smaller box.")

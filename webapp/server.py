@@ -4,6 +4,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
+from .cad_worker import CadWorker
 from .simulation import CavityCase, Simulation
 from .tunnel import TunnelCase, TunnelSimulation
 
@@ -18,7 +19,7 @@ PAGES = {"/": (STATIC / "index.html", "text/html"),
          "/tunnel.css": (STATIC / "tunnel.css", "text/css"),
          "/docs.css": (STATIC / "docs.css", "text/css"),
          **{f"/{name}.js": (STATIC / f"{name}.js", "text/javascript")
-            for name in ("stage", "charts", "replay", "inputs", "units", "app", "shapes", "tunnel", "docs")},
+            for name in ("stage", "charts", "replay", "inputs", "units", "walls", "cad", "tips", "app", "shapes", "tunnel", "docs")},
          **{f"/fonts/barlow-{weight}-latin.woff2":
             (STATIC / "fonts" / f"barlow-{weight}-latin.woff2", "font/woff2")
             for weight in (400, 500, 600)},
@@ -26,6 +27,9 @@ PAGES = {"/": (STATIC / "index.html", "text/html"),
             for name in ("streamlines", "centreline_profiles")}}
 TEXT_KINDS = {"text/html", "text/css", "text/javascript", "application/json"}
 MAX_REQUEST_BYTES = 120_000  # room for an outline of 2000 points
+CAD_ADDRESS = "/api/tunnel/cad"
+MAX_CAD_BYTES = 60_000_000
+CAD_KIND = "application/octet-stream"  # like JSON, other websites cannot send this
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -83,8 +87,10 @@ class Handler(BaseHTTPRequestHandler):
             self._reply_json(404, {"error": "Not found."})
 
     def do_POST(self):
+        address = urlsplit(self.path)
+        is_cad = address.path == CAD_ADDRESS
         length = self.headers.get("Content-Length", "")
-        if not length.isdigit() or int(length) > MAX_REQUEST_BYTES:
+        if not length.isdigit() or int(length) > (MAX_CAD_BYTES if is_cad else MAX_REQUEST_BYTES):
             self.close_connection = True
             self._reply_json(413, {"error": "The request is too large."})
             return
@@ -94,8 +100,11 @@ class Handler(BaseHTTPRequestHandler):
         if not self._is_local():
             return
         # Browsers do not let other websites send JSON here without permission.
-        if self.headers.get("Content-Type") != "application/json":
-            self._reply_json(415, {"error": "Send JSON."})
+        if self.headers.get("Content-Type") != (CAD_KIND if is_cad else "application/json"):
+            self._reply_json(415, {"error": "The request has the wrong type."})
+            return
+        if is_cad:
+            self._read_cad(body, parse_qs(address.query))
             return
         simulation, case_type, call = self._simulator(self.path)
         if call == "stop":
@@ -112,6 +121,21 @@ class Handler(BaseHTTPRequestHandler):
         else:
             self._reply_json(404, {"error": "Not found."})
 
+    def _read_cad(self, data, options):
+        """Reply with the outline in a CAD file. An empty body cuts the last file again."""
+        def option(name, default=None):
+            return options.get(name, [default])[0]
+
+        try:
+            position = float(option("position", "0.5"))
+            outline = self.server.cad.read(data or None, option("kind", ""),
+                                           option("axis"), position)
+        except ValueError as error:
+            message = str(error)
+            self._reply_json(400, {"error": f"{message[:1].upper()}{message[1:]}."})
+            return
+        self._reply_json(200, outline)
+
     def log_message(self, *args):
         """Keep the terminal quiet; the page polls several times a second."""
 
@@ -120,6 +144,7 @@ def create_server(port):
     """Return a server on this computer only. Port 0 picks a free one."""
     server = ThreadingHTTPServer((HOST, port), Handler)
     server.daemon_threads = True
+    server.cad = CadWorker()
     # The longer address comes first, because both start with /api/.
     server.simulators = {"/api/tunnel/": (TunnelSimulation(), TunnelCase),
                          "/api/": (Simulation(), CavityCase)}

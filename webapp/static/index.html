@@ -26,14 +26,14 @@
     </div>
     <div class="settling" role="progressbar" aria-label="Progress towards steady flow" aria-valuemin="0" aria-valuemax="100" id="settling"><span></span></div>
     <div class="rig">
-      <div class="wall top"><label for="top">Top wall</label><input form="case-form" type="range" id="top" name="top" min="-1" max="1" step="0.1" value="1"><output for="top"></output></div>
-      <div class="wall left"><label for="left">Left wall</label><input form="case-form" type="range" id="left" name="left" min="-1" max="1" step="0.1" value="0" aria-orientation="vertical"><output for="left"></output></div>
+      <p class="wall top" id="top-label"></p>
+      <p class="wall left" id="left-label"></p>
       <div class="box" id="box">
         <canvas id="field" role="img" aria-label="Flow picture"></canvas>
         <canvas id="tracers" aria-hidden="true"></canvas>
       </div>
-      <div class="wall right"><label for="right">Right wall</label><input form="case-form" type="range" id="right" name="right" min="-1" max="1" step="0.1" value="0" aria-orientation="vertical"><output for="right"></output></div>
-      <div class="wall bottom"><label for="bottom">Bottom wall</label><input form="case-form" type="range" id="bottom" name="bottom" min="-1" max="1" step="0.1" value="0"><output for="bottom"></output></div>
+      <p class="wall right" id="right-label"></p>
+      <p class="wall bottom" id="bottom-label"></p>
     </div>
     <div class="replay">
       <button type="button" id="replay" disabled>Replay</button>
@@ -63,7 +63,11 @@
       <div class="cases" id="cases"></div>
     </fieldset>
     <fieldset>
-      <legend>Real speed and size</legend>
+      <legend>Walls</legend>
+      <div id="walls"></div>
+    </fieldset>
+    <fieldset>
+      <legend>Box and fluid</legend>
       <div id="real"></div>
     </fieldset>
     <fieldset>
@@ -71,8 +75,8 @@
       <label for="reynolds">Reynolds number</label>
       <input id="reynolds" name="reynolds" type="number" min="10" max="10000" step="any" value="100" aria-describedby="reynolds-help">
       <input id="reynolds-slider" type="range" min="10" max="10000" step="any" aria-label="Reynolds number slider">
-      <p class="help" id="reynolds-help">Any value from 10 to 10,000, then press Run. Published data exists for 100, 400, 1000, 3200 and 5000.</p>
-      <label for="cells">Cells per unit length</label>
+      <p class="help" id="reynolds-help">Changing this scales the wall speeds. Any value from 10 to 10,000, then press Run. Published data exists for 100, 400, 1000, 3200 and 5000.</p>
+      <label for="cells">Cells across the width</label>
       <input id="cells" name="cells" type="number" min="8" max="256" step="1" value="32" aria-describedby="cells-help">
       <div class="presets" role="group" aria-label="Common numbers of cells">
         <button type="button" data-cells="16">16</button>
@@ -82,14 +86,6 @@
       </div>
       <p class="help" id="cells-help">Any whole number from 8 to 256. 32 takes seconds and 128 can take 20 minutes at high Re. Doubling it takes at least 8 times as long.</p>
     </fieldset>
-    <fieldset>
-      <legend>Box size</legend>
-      <div class="pair">
-        <div><label for="width">Width</label><input id="width" name="width" type="number" min="0.5" max="2" step="0.1" value="1"></div>
-        <div><label for="height">Height</label><input id="height" name="height" type="number" min="0.5" max="2" step="0.1" value="1"></div>
-      </div>
-      <p class="help">0.5 to 2. Set wall speeds with the sliders around the box.</p>
-    </fieldset>
   </form>
 
   <section class="analysis" aria-label="Measurements">
@@ -98,7 +94,7 @@
       <div><dt>Steps</dt><dd id="n-step">–</dd></div>
       <div><dt>Mass error</dt><dd id="n-divergence">–</dd></div>
       <div><dt>Clockwise vortex at</dt><dd id="n-vortex">–</dd></div>
-      <div><dt>Reference speed</dt><dd id="r-speed">–</dd></div>
+      <div><dt>Fastest wall</dt><dd id="r-speed">–</dd></div>
       <div><dt>Real time covered</dt><dd id="r-time">–</dd></div>
     </dl>
     <p id="benchmark"></p>
@@ -142,6 +138,8 @@
 <script src="replay.js"></script>
 <script src="inputs.js"></script>
 <script src="units.js"></script>
+<script src="walls.js"></script>
 <script src="app.js"></script>
+<script src="tips.js"></script>
 </body>
 </html>

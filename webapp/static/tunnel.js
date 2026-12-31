@@ -19,7 +19,7 @@ const $ = id => document.getElementById(id);
 const form = $("case-form");
 const followReynolds = linkReynolds($("reynolds"), $("reynolds-slider"));
 const markPreset = linkPresets($("cells"));
-const units = new RealUnits($("real"), $("reynolds"), { speed: "Oncoming speed", length: "Body length" }, () => describeUnits());
+const units = new RealUnits($("real"), $("reynolds"), [["body-length", "Body length"]], speedBox($("real-speed"), () => units.changed()), () => describeUnits());
 let report = null, outline = null;
 
 const signed = (value, digits) => (Math.abs(value) < 0.5 * 10 ** -digits ? 0 : value).toFixed(digits).replace("-", "−");
@@ -65,6 +65,30 @@ const pad = new Pad($("pad"), points => {
   $("outline-message").textContent = `${points.length} points. The longest side counts as one body length.`;
   noteChanges();
 });
+
+// Longest side of an outline, the one that counts as the body length.
+const longestSide = points => Math.max(...[0, 1].map(axis => Math.max(...points.map(p => p[axis])) - Math.min(...points.map(p => p[axis]))));
+
+const outlineText = text => { $("outline-message").textContent = text; };
+const cad = new CadImport({ panel: $("cut-part"), axis: $("cut-axis"), position: $("cut-position"), value: $("cut-value") }, {
+  onBusy: outlineText,
+  onProblem: outlineText,
+  onOutline: (points, notes) => {
+    pad.set(points);
+    // CAD files carry real sizes, so the body length follows from the outline.
+    const size = longestSide(points);
+    $("body-length").value = plain(size);
+    units.changed();
+    outlineText(`Longest side ${plain(size)} mm, from the file. ${notes}`);
+  },
+});
+
+function reshape(change) {
+  if (!outline) return;
+  const text = $("outline-message").textContent;
+  pad.set(outline.map(change));
+  outlineText(text);
+}
 
 function readCase() {
   const values = Object.fromEntries(new FormData(form));
@@ -237,12 +261,15 @@ for (const input of form.elements) if (input.name) input.addEventListener("input
 $("stop").addEventListener("click", () => send("stop", {}).catch(error => { $("message").textContent = error.message; }));
 document.querySelectorAll("[data-view]").forEach(button => button.addEventListener("click", () => chooseView(button.dataset.view)));
 $("motion").addEventListener("change", event => setMotion(event.target.checked));
-$("pad-clear").addEventListener("click", () => { outline = pad.outline = null; pad.draw(); $("outline-message").textContent = ""; });
+$("pad-turn").addEventListener("click", () => reshape(([x, y]) => [-y, x]));
+$("pad-mirror").addEventListener("click", () => reshape(([x, y]) => [-x, y]));
+$("pad-clear").addEventListener("click", () => { cad.hide(); outline = pad.outline = null; pad.draw(); $("outline-message").textContent = ""; });
 $("outline-file").addEventListener("change", async event => {
   const file = event.target.files[0];
   if (!file) return;
   try {
-    pad.set(readOutline(await file.text()));
+    if (CAD_ENDINGS.test(file.name)) await cad.load(file);
+    else { cad.hide(); pad.set(readOutline(await file.text())); }
   } catch (error) {
     $("outline-message").textContent = error.message;
   }

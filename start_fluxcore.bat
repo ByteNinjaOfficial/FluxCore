@@ -1,11 +1,12 @@
 @echo off
-rem Sets up FluxCore on first use, then opens it in the browser.
+rem Sets up FluxCore on first use, or when its libraries change, then opens it in the browser.
 cd /d "%~dp0"
-if not exist ".venv\installed.txt" (
-    echo Setting up FluxCore. This happens once and needs an internet connection.
-    py -m venv .venv || goto failed
+fc requirements.txt ".venv\installed.txt" >nul 2>&1
+if errorlevel 1 (
+    echo Setting up FluxCore. This needs an internet connection and can take a few minutes.
+    if not exist ".venv\Scripts\python.exe" py -m venv .venv || goto failed
     ".venv\Scripts\python.exe" -m pip install -r requirements.txt || goto failed
-    echo done> ".venv\installed.txt"
+    copy /y requirements.txt ".venv\installed.txt" >nul || goto failed
 )
 ".venv\Scripts\python.exe" -m webapp %*
 if errorlevel 1 goto failed
