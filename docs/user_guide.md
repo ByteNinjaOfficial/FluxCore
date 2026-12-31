@@ -28,7 +28,7 @@ The app runs only on your own computer. Nothing is sent over the internet.
 
 1. Pick one of the ready-made cases, or set the walls, box, fluid and grid yourself. Re = 100, 400, 1000, 3200 and 5000 have published data to compare with.
 2. Set each wall to stationary (0 m/s) or moving, and type the speed of each moving wall in m/s. Amber marks a moving wall.
-3. Press **Run** and watch the flow develop. **Stop** ends a run early.
+3. Press **Run** and watch the flow develop. **Stop** ends a run early. If the flow has not settled after about three seconds, the app solves directly for the steady flow, then checks it with normal time steps.
 4. Switch between speed, pressure and streamlines, and point at the flow or a plot to read exact values. When a run ends, **Replay** shows how the flow developed from rest. The moving particles follow the calculated velocity.
 
 The **Docs** page inside the app explains the physics, the method and the results, and has links that run each example. It also says what every graph and file tells you. In the simulator, hold the pointer over any setting, result or graph to see what it is for.

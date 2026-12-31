@@ -107,6 +107,7 @@ FluxCore/
 │   ├── momentum.py              Convection and diffusion
 │   ├── pressure.py              Pressure matrix and solver
 │   ├── solver.py                Projection method and time loop
+│   ├── steady.py                Direct solution for steady cavity flow
 │   ├── diagnostics.py           Measurements of a flow (read only)
 │   ├── postprocessing.py        Plots of flow fields and histories
 │   ├── storage.py               Saving and loading runs
@@ -115,6 +116,7 @@ FluxCore/
 │   ├── cad_import.py            Outlines from STEP and IGES files
 │   ├── immersed_body.py         Holds a body still, gives drag and lift
 │   ├── tunnel.py                Wind tunnel time step
+│   ├── tunnel_pressure.py       Wind tunnel pressure solver
 │   └── tunnel_diagnostics.py    Averages, shedding frequency, vorticity
 ├── cases/                       Couette, Poiseuille, cavity and grid demo
 ├── webapp/                      Local web page that runs the solver

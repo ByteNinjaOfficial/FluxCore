@@ -26,6 +26,7 @@
     <li><a href="#equations">The equations</a></li>
     <li><a href="#grid">The staggered grid</a></li>
     <li><a href="#step">One time step</a></li>
+    <li><a href="#steady">Jumping to the steady flow</a></li>
   </ul>
   <p>Use it</p>
   <ul>
@@ -122,6 +123,17 @@
 <p>The flow counts as steady when the velocity changes by less than 10⁻⁶ per unit of flow time, three checks in a row.</p>
 </section>
 
+<section id="steady">
+<h2>Jumping to the steady flow</h2>
+<p>Time steps must be small, so a fine grid at high Reynolds number needs hundreds of thousands of them to settle. The cavity simulator takes a shortcut:</p>
+<ol>
+  <li>It takes normal time steps for about three seconds, so you see the flow start from rest.</li>
+  <li>If the flow has not settled by then, it sets every rate of change to zero and solves the equations for the steady flow itself. This is Newton’s method: straighten the equations around the current guess, solve, and repeat. For high Reynolds numbers it climbs there in stages.</li>
+  <li>It takes normal time steps again. The run only counts as steady if they leave the flow unchanged.</li>
+</ol>
+<p>Both routes solve the same difference equations, so they give the same steady flow. The replay therefore shows the real start, then moves quickly to the end. The shortcut finds a steady flow even if the real one would swing for ever, so it is not used above Re = 8000.</p>
+</section>
+
 <section id="simulator">
 <h2>Using the simulator</h2>
 <ol>
@@ -179,7 +191,7 @@
 <dl class="terms">
   <dt>u along the vertical centreline</dt><dd>Sideways velocity from the bottom to the top of the box, halfway across. At each wall it equals that wall's speed. In the standard cavity it is negative in the lower part, because the fluid returns to the left there. How far it dips shows how strong the vortex is.</dd>
   <dt>v along the horizontal centreline</dt><dd>Upward velocity from left to right, at half height. In the standard cavity the fluid rises on the left and sinks on the right. Steep ends mean thin layers at the walls, which need more cells.</dd>
-  <dt>How fast the flow is still changing</dt><dd>Velocity change per unit of time, on a scale where each mark is 100 times smaller. A straight fall means the flow is settling. A curve that levels off early, or rises, means it has not settled.</dd>
+  <dt>How fast the flow is still changing</dt><dd>Velocity change per unit of time, on a scale where each mark is 100 times smaller. A straight fall means the flow is settling. A sudden drop is the <a href="#steady">jump to the steady flow</a>. A curve that levels off early, or rises, means it has not settled.</dd>
 </dl>
 <p>Points on the first two graphs are published data. A dashed line is a pinned run. If your curve misses the points, try more cells.</p>
 <h3>Wind tunnel</h3>
@@ -312,7 +324,7 @@ print("Main vortex:", primary_vortex(result.state.u, grid))</code></pre>
 </tbody>
 </table></div>
 <p>The Re = 400 row leaves out one published value, v at x = 0.9063, which does not fit its neighbours and is probably a misprint. With it included, the largest difference in v is 0.1495. The Re = 3200 row leaves out u at y = 0.4531 for the same reason. With it, the largest difference in u is 0.7876.</p>
-<p>High Reynolds numbers need the fine grid. With 64 cells, the largest difference is 0.066 at Re = 3200 and 0.112 at Re = 5000. The 128-cell runs took 16 and 24 minutes on a busy laptop.</p>
+<p>High Reynolds numbers need the fine grid. With 64 cells, the largest difference is 0.066 at Re = 3200 and 0.112 at Re = 5000. These runs used time steps only, and took 16 and 24 minutes on a busy laptop. The simulator reaches the same flow much sooner by <a href="#steady">solving for it directly</a>.</p>
 <figure>
   <img src="/figures/centreline_profiles.png" width="1690" height="1092" loading="lazy" alt="Velocity profiles along both centrelines for three Reynolds numbers and three grids, with the published points. The finest grid passes through nearly all of them.">
   <figcaption>Three grids against the published points. The coarse grid falls short at higher Reynolds numbers.</figcaption>
@@ -356,6 +368,7 @@ print("Main vortex:", primary_vortex(result.state.u, grid))</code></pre>
 <tr><td><code>operators.py</code></td><td>Divergence, gradient and Laplacian. The divergence is the mass error.</td></tr>
 <tr><td><code>pressure.py</code></td><td>The pressure equation</td></tr>
 <tr><td><code>solver.py</code></td><td>One time step: predict, solve, correct. Then repeat until steady.</td></tr>
+<tr><td><code>steady.py</code></td><td>Solves directly for the steady flow, without time steps</td></tr>
 <tr><td><code>settings.py</code></td><td>Time-step limits and the stopping rule</td></tr>
 <tr><td><code>diagnostics.py</code></td><td>Vortex centre, centreline curves and streamlines</td></tr>
 <tr><td><code>postprocessing.py</code></td><td>Draws the figures used in the report</td></tr>
@@ -371,6 +384,7 @@ print("Main vortex:", primary_vortex(result.state.u, grid))</code></pre>
 <tr><td><code>cad_import.py</code></td><td>Reads STEP and IGES files, and cuts 3D models</td></tr>
 <tr><td><code>immersed_body.py</code></td><td>Points on the surface that stop the fluid, and the drag and lift</td></tr>
 <tr><td><code>tunnel.py</code></td><td>One wind tunnel time step</td></tr>
+<tr><td><code>tunnel_pressure.py</code></td><td>The wind tunnel’s pressure equation</td></tr>
 <tr><td><code>tunnel_diagnostics.py</code></td><td>Average forces, shedding frequency and spin</td></tr>
 </tbody>
 </table></div>

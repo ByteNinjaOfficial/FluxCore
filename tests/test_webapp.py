@@ -190,6 +190,19 @@ class TestServer(unittest.TestCase):
         fastest = max(map(max, report["flow"]["u"]))
         self.assertAlmostEqual(max(map(max, frames[-1]["u"])), fastest, delta=0.1)
 
+    def test_slow_run_jumps_to_the_steady_flow(self):
+        """Time steps alone need about 76,000 steps and several minutes here."""
+        self.call("POST", "/api/start", {"reynolds": 3200, "cells": 64})
+        report = self.wait_until_finished()
+        self.assertEqual(report["status"], "converged")
+        self.assertLess(report["step"], 40_000)
+        self.assertLess(report["change"], 1e-6)
+        # Time steps alone gave these errors (docs/high_reynolds_results.md), and stopped
+        # just before the flow was fully steady.
+        errors = report["flow"]["benchmark"]["errors"]
+        self.assertAlmostEqual(errors["u"]["max"], 0.0658, delta=2e-4)
+        self.assertAlmostEqual(errors["v"]["max"], 0.0644, delta=2e-4)
+
     def test_any_number_of_cells_works(self):
         self.call("POST", "/api/start", {"reynolds": 100, "cells": 45, "height": 0.7})
         report = self.wait_until_finished()

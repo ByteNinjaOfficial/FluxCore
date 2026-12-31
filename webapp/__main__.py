@@ -1,6 +1,11 @@
 """Start the FluxCore page with: python -m webapp"""
 import argparse
+import os
 import webbrowser
+
+# These grids are too small to share between threads: handing out the work takes
+# longer than doing it. This must be set before NumPy is loaded.
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 
 from .server import HOST, create_server
 

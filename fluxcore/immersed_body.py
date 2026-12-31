@@ -49,8 +49,16 @@ class ImmersedBody:
         for read in (self._read_u, self._read_v):
             if not np.allclose(read.sum(axis=1), 1):
                 raise ValueError("the body must lie inside the uniform part of the grid")
+        # Only the few faces near the surface feel the body.
+        self._near_u, self._spread_u = self._spreading(self._read_u)
+        self._near_v, self._spread_v = self._spreading(self._read_v)
         self._solve_u = self._force_solver(self._read_u)
         self._solve_v = self._force_solver(self._read_v)
+
+    def _spreading(self, read):
+        """Return the faces next to the body, and the matrix from pushes to their change."""
+        near = np.unique(read.indices)
+        return near, (read[:, near].T / self.h**2).tocsr()
 
     def _force_solver(self, read):
         """Return the matrix from surface velocities to the pushes that cancel them."""
@@ -65,6 +73,6 @@ class ImmersedBody:
         """Stop the fluid at the surface, in place. Return the force on the body (x, y)."""
         at_u, at_v = self.surface_velocity(u, v)
         push_u, push_v = -self._solve_u @ at_u, -self._solve_v @ at_v
-        u += (self._read_u.T @ push_u).reshape(u.shape) / self.h**2
-        v += (self._read_v.T @ push_v).reshape(v.shape) / self.h**2
+        u.flat[self._near_u] += self._spread_u @ push_u
+        v.flat[self._near_v] += self._spread_v @ push_v
         return -push_u.sum() / dt, -push_v.sum() / dt
